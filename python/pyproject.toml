@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "findahead"
+version = "0.1.0"
+description = "FindAhead Python client for Avito listing search, price history and monitoring via MCP and REST"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["avito", "avito-parser", "mcp", "findahead", "price-monitoring"]
+
+[project.urls]
+Homepage = "https://findahead.ru/en/mcp/"
+Documentation = "https://github.com/algazukin/avito-parser-mcp/tree/main/python"
+Repository = "https://github.com/algazukin/avito-parser-mcp"
+Issues = "https://github.com/algazukin/avito-parser-mcp/issues"
+
+[tool.setuptools]
+py-modules = ["findahead"]
