@@ -1,5 +1,7 @@
 # Парсер Авито и мониторинг цен через MCP
 
+Hosted Avito MCP server for listing search, price history and monitoring. Try a guest search without an API key.
+
 [English](README.en.md) · [Подключить FindAhead](https://findahead.ru/ru/mcp/) · [REST API](https://findahead.ru/ru/avito-api/) · [Инструкции для ИИ](https://findahead.ru/ru/docs/index.md)
 
 **FindAhead** — облачный MCP-сервер для поиска объявлений на Авито. Подключите его к Codex, Claude Code или Cursor, чтобы получить цены и ссылки, сравнить предложения или следить за новыми объявлениями.
@@ -42,6 +44,12 @@ claude mcp add --transport http findahead https://findahead.ru/mcp
 > Сделай один гостевой поиск на Авито по фразе «SSD NVMe 4 ТБ» до 20 000 ₽. Среди результатов выбери до пяти накопителей PCIe 4.0. Исключи переходники, радиаторы и компьютеры в сборе. Для каждого укажи модель, цену, ссылку и время проверки. Если объём или поколение PCIe нельзя подтвердить, вынеси вариант в отдельный список.
 
 Клиент должен видеть `guest_search` в `tools/list`. Инструмент принимает одну фразу `query`, новый UUID в `requestId` и необязательные границы цены `minPrice` и `maxPrice` в рублях. Ассистент отбирает подходящие варианты из полученной страницы. Успешный поиск с пустой выдачей тоже расходует один запрос.
+
+## Готовые интеграции
+
+- [Настройки Codex, Claude Code, Cursor и VS Code](configs/) для подключения без ключа.
+- [Сценарии n8n](n8n/) для чтения объявлений и проверки снижений цен за последний час.
+- [Python SDK](python/) с примерами гостевого поиска, истории цены и оценки расхода. Установка из [PyPI](https://pypi.org/project/findahead/) через `python -m pip install findahead`.
 
 ## Проверить из терминала
 

@@ -1,0 +1,114 @@
+{
+  "name": "FindAhead · Avito saved offers by price",
+  "active": false,
+  "nodes": [
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d1",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d3",
+      "name": "Get saved offers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "url": "https://findahead.ru/api/offers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "marketId",
+              "value": "avito-ru"
+            },
+            {
+              "name": "latestOnly",
+              "value": "true"
+            },
+            {
+              "name": "search",
+              "value": "NVMe"
+            },
+            {
+              "name": "excludeTitle",
+              "value": "переходник,радиатор"
+            },
+            {
+              "name": "currency",
+              "value": "RUB"
+            },
+            {
+              "name": "sortBy",
+              "value": "Price"
+            },
+            {
+              "name": "pageSize",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d4",
+      "name": "Prepare listing rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.first().json.items;\nreturn rows.filter(row => row.price != null && row.currency === 'RUB')\n  .map(row => ({ json: {\n    externalId: row.externalId, title: row.title, price: row.price,\n    currency: row.currency, location: row.location, observedAt: row.observedAt, url: row.url\n  } }));"
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get saved offers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get saved offers": {
+      "main": [
+        [
+          {
+            "node": "Prepare listing rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  }
+}

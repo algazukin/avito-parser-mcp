@@ -43,6 +43,12 @@ Add the server to your project's `.cursor/mcp.json`.
 
 Look for `guest_search` in `tools/list`. It accepts a single `query`, a fresh UUID as `requestId` and optional `minPrice` and `maxPrice` in RUB. Your assistant can filter the returned page locally. A successful search uses one request even if it returns no matches.
 
+## Ready-to-use integrations
+
+- [MCP configurations](configs/) for Codex, Claude Code, Cursor and VS Code.
+- [n8n workflows](n8n/) to read saved offers and check price drops in the past hour.
+- [Python SDK](python/) for guest search, price history and usage estimates. Install from [PyPI](https://pypi.org/project/findahead/) with `python -m pip install findahead`.
+
 ## Run from the terminal
 
 Both [examples](examples/) use Node.js 22 or later with no additional packages. Run the commands from the repository root.

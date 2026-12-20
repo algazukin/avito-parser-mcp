@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "findahead": {
+      "type": "http",
+      "url": "https://findahead.ru/mcp"
+    }
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "name": "FindAhead · Avito price drops in the last hour",
+  "active": false,
+  "nodes": [
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d1",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d2",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d3",
+      "name": "Get price decreases",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "url": "https://findahead.ru/api/monitors/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "type",
+              "value": "PriceDecreased"
+            },
+            {
+              "name": "pageSize",
+              "value": "50"
+            },
+            {
+              "name": "from",
+              "value": "={{ $now.minus({ hours: 1 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "faabaa01-540d-4867-bff2-31a8188285d4",
+      "name": "Calculate savings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const rows = $input.first().json.items;\nconst seen = new Set();\nconst result = [];\nfor (const row of rows) {\n  if (seen.has(row.id) || row.previousPrice == null || row.price == null || row.previousPrice <= row.price) {\n    continue;\n  }\n  seen.add(row.id);\n  result.push({ json: {\n    eventId: row.id, monitor: row.monitorName, occurredAt: row.occurredAt,\n    title: row.title, url: row.url, currency: row.currency,\n    previousPrice: row.previousPrice, price: row.price,\n    savings: row.previousPrice - row.price, isPartial: row.isPartial\n  } });\n}\nreturn result;"
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get price decreases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Get price decreases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get price decreases": {
+      "main": [
+        [
+          {
+            "node": "Calculate savings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  }
+}
