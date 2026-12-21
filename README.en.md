@@ -1,10 +1,14 @@
-# Avito Parser MCP — listing search and price monitoring
+# FindAhead — hosted Avito MCP server with free guest search
 
 [Русский](README.md) · [Connect FindAhead](https://findahead.ru/en/mcp/) · [REST API](https://findahead.ru/en/avito-api/) · [Agent guide](https://findahead.ru/en/docs/index.md)
 
-**FindAhead** is a hosted MCP server for Avito. Connect Codex, Claude Code or Cursor to search listings, compare asking prices, track price history and monitor new offers.
+Search Avito listings and compare asking prices with source links. FindAhead hosts the MCP server so you can get started without installing a scraper, running a browser for data collection or setting up a proxy.
 
-**Try it at `https://findahead.ru/mcp`** using Streamable HTTP. Leave authentication empty for guest access. The service currently allows up to 3 guest searches per network address and up to 50 distinct listings per search, subject to shared capacity.
+**Up to 3 free searches without signup or an API key.** Use `https://findahead.ru/mcp` over Streamable HTTP with authentication disabled. Checking `tools/list` is free. Each successful `guest_search` returns up to 50 first-page listings and uses one search, even if there are no matches.
+
+The website and MCP share one allowance per public IPv4 address or IPv6 /64, with no automatic reset. A cloud client may share its address with others. Service capacity limits apply. Check `remainingSearches` in the response. Your first organization gets 5 separate trial requests once at signup. Price history and scheduled monitoring require an account.
+
+[Guest limits](https://findahead.ru/en/free-avito-mcp/) · [ChatGPT](https://findahead.ru/en/avito-chatgpt/) · [Claude Code and Codex](https://findahead.ru/en/avito-claude-codex/) · [Hosted vs local MCP](https://findahead.ru/en/cloud-vs-local-mcp/) · [RTX 3070 Ti example](https://findahead.ru/en/avito-gpu/)
 
 ## Search without an API key
 
