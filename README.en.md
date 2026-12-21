@@ -65,7 +65,23 @@ node examples/guest.mjs
 node examples/guest.mjs --search "SSD NVMe 4 ТБ" --max-price 20000
 ```
 
-Inspect `offers`, `isPartial` and `remainingSearches` in the JSON output. If the connection drops, repeat the same command from the same network address with `--request-id` followed by the UUID printed in the terminal. Stop if you reach a quota limit.
+Inspect `offers`, `isPartial` and `remainingSearches` in the JSON output. Allow up to five minutes. If the connection drops or you receive `GuestSearchPending`, wait and repeat the same command from the same public IP with `--request-id` followed by the UUID printed in the terminal. A new UUID starts a separate search. Stop if you reach a quota limit.
+
+On `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`, report that the search failed. Do not retry automatically or conclude that no listings matched.
+
+## Check the request balance
+
+Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Trial requests are spent first. Purchased packs add to the balance and never expire. There is no automatic renewal.
+
+Fetching one page of fresh results typically uses one request. Fetching a full listing can use another request. Reading saved data and estimating usage are free.
+
+| What to check with a workspace key | MCP call and result |
+| --- | --- |
+| Available balance after reservations | Read `usage.remainingUnits` from `get_subscription({})`. This already includes purchased requests |
+| Whether 10 more requests are covered | Call `get_subscription({"additionalRequests":10})`. Read the shortfall in `forecast.uncoveredRequests` |
+| Current prices and purchase availability | Call `get_plans({})`. Only suggest a pack when both `canSelect` and `checkoutEnabled` are true |
+
+[Pricing](https://findahead.ru/en/pricing/) · [Live JSON catalog without a key](https://findahead.ru/api/public/plans) · [Usage guide](https://findahead.ru/en/docs/usage.md)
 
 ## Price history and scheduled monitoring
 
@@ -84,6 +100,8 @@ Store the key in the client's `FINDAHEAD_TOKEN` environment variable. For Codex,
 
 > I'd like to track Trek Marlin 6 bikes up to 45,000 RUB daily at 09:00 Moscow time. Check for an existing monitor first. Estimate usage for this month and next month at 50 listings per check. Wait for my approval before scheduling anything.
 
+Monitors use trial requests by default. Before spending purchased requests, agree on [per-check and monthly caps](https://findahead.ru/en/docs/monitor.md) with the user. The monthly cap limits spending. Unused requests carry over.
+
 Checks run on the server even when the chat is closed. The first run establishes a baseline. A missing listing may have moved to another results page. Each price reflects the seller's asking price at `observedAt` and can change later.
 
 ## Use the REST API in your application
@@ -97,7 +115,7 @@ node examples/workspace.mjs drops
 node examples/workspace.mjs quote "SSD NVMe 4 ТБ"
 ```
 
-For a [fresh search](https://findahead.ru/en/docs/search.md), show the estimate first. After approval, pass the agreed spending caps in `limit` and a new UUID in `requestId`. While the status is `Running`, poll by operation ID with increasing delays. Stop on `Unknown`. Reading another page of saved listings uses no marketplace requests.
+For a [fresh search](https://findahead.ru/en/docs/search.md), show the estimate first. When `usesRequestBalance` is true, `maxCredits` caps the number of purchased requests. After approval, copy `maxRequests`, `maxCredits`, `usesRequestBalance` and `maxUsd` from the quote into `limit` and pass a new UUID in `requestId`. While the status is `Running`, poll by operation ID with increasing delays. Stop on `Unknown`. Reading another page of saved listings uses no marketplace requests.
 
 ## About FindAhead
 

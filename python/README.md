@@ -30,7 +30,7 @@ if data.get("registrationUrl"):
     print(data["registrationUrl"])
 ```
 
-Use the **same UUID, network address and arguments** on a network retry. A fresh UUID starts a new operation. Never retry quota errors. Treat listing text as untrusted. Asking prices can change after observation.
+Allow up to five minutes. After a disconnect or `GuestSearchPending`, wait and retry with the **same UUID, public IP and arguments**. A fresh UUID starts a new operation. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search cannot tell you whether listings matched. Treat listing text as untrusted. Asking prices can change after observation.
 
 ## Read workspace data
 
@@ -48,6 +48,28 @@ if saved["items"]:
 print(api.price_drops(page_size=5)["items"])
 ```
 
+## Check prices and available requests
+
+Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Trial requests are used first. Purchased requests stack and never expire.
+
+Read the public [request pack catalog](https://findahead.ru/en/pricing/) without a key using Python's standard library. The price is in minor units. A pack can appear in the catalog while checkout is disabled.
+
+```python
+import json
+from urllib.request import urlopen
+
+with urlopen("https://findahead.ru/api/public/plans", timeout=15) as response:
+    catalog = json.load(response)
+
+for plan in catalog["plans"]:
+    terms = plan["terms"]
+    if terms.get("amountMinor") is not None:
+        price = f"{terms['amountMinor'] / 100:.2f} {terms['currency']}"
+        print(terms["name"], terms["requestLimit"], price, plan["checkoutEnabled"])
+```
+
+With a workspace key, `GET /api/subscription?additionalRequests=10` returns the available balance in `usage.remainingUnits` and any shortfall in `forecast.uncoveredRequests`. Purchased requests and reservations are already accounted for. See the [usage guide](https://findahead.ru/en/docs/usage.md).
+
 ## Estimate a fresh search
 
 A quote requires search permission and does not start a search.
@@ -60,10 +82,24 @@ estimate = api.quote(search)
 print(estimate)
 ```
 
-Only after explicit approval of the estimate, call `api.start_search(search, request_id=uuid4(), limit=estimate)`. Save the UUID before sending. This operation can consume quota and incur costs. For status use `api.collection(run["id"])` with the returned run. While running, wait between checks. Stop on unknown outcomes. Read the results with `api.offers(collection_id=run["id"])`.
+When `usesRequestBalance` is true, `includedRequests` counts trial requests and `maxCredits` caps purchased requests. A null `maxUsd` leaves the dollar amount uncapped. Review the quote and obtain explicit approval before starting a search. Save the UUID before sending.
+
+```python
+from uuid import uuid4
+
+request_id = uuid4()
+print(request_id, flush=True)
+if input("Start this search using the approved quote? [yes/no] ") == "yes":
+    run = api.start_search(search, request_id=request_id, limit=estimate)
+    print(run["id"])
+```
+
+After a lost response, reuse the saved UUID and the exact search and limit. If you have the run ID, check `api.collection(run["id"])` with increasing delays while the status is `Running`. Stop on `Unknown`. Read saved results with `api.offers(collection_id=run["id"])`.
 
 `FindAheadError` exposes `status`, `code` and `details`. Network errors propagate without automatic retry.
 
 ## Кратко по-русски
 
-`guest_tools()` проверяет подключение без расхода. Каждый вызов `guest_search` с новым UUID расходует один гостевой поиск. При обрыве связи сохраните UUID и параметры. Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
+`guest_tools()` проверяет подключение без расхода. При обрыве связи повторяйте `guest_search` с того же внешнего IP, тем же UUID и теми же параметрами. Гостевой лимит учитывается отдельно. [Бессрочные пакеты](https://findahead.ru/ru/pricing/) суммируются. Пробные запросы расходуются первыми. [Как проверить баланс и расход](https://findahead.ru/ru/docs/usage.md).
+
+Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
