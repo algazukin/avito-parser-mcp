@@ -93,6 +93,16 @@ Fetching one page of fresh results typically uses one request. Fetching a full l
 
 Store the key in the client's `FINDAHEAD_TOKEN` environment variable. For Codex, add `bearer_token_env_var = "FINDAHEAD_TOKEN"` under the existing `[mcp_servers.findahead]` section. For other clients, configure a Bearer token through their secret store. Reconnect and check which tools are available. Keep keys out of chat and version control.
 
+Choose a marketplace using `get_markets` or `GET /api/markets`. For Avito, set `marketId` to `avito-ru`. FindAhead handles the connection. Omit `provider`. Keep the same marketplace when estimating usage, running a search and scheduling checks.
+
+Free workspace quote
+
+```json
+{"marketId":"avito-ru","query":"SSD NVMe 4 TB","maxItems":50,"filters":{"maxPrice":20000}}
+```
+
+Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Guest searches already target Avito.
+
 | Task | MCP tools |
 | --- | --- |
 | Find the latest saved observation per listing | `get_offers` with `latestOnly=true` |

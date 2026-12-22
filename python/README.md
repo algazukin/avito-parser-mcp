@@ -72,11 +72,13 @@ With a workspace key, `GET /api/subscription?additionalRequests=10` returns the 
 
 ## Estimate a fresh search
 
+Select Avito by `marketId` and omit `provider`. FindAhead selects the connection. Keep the same search parameters for the quote and the approved run.
+
 A quote requires search permission and does not start a search.
 
 ```python
 market = next(m for m in api.markets()["markets"] if m["marketId"] == "avito-ru")
-search = dict(marketId=market["marketId"], provider=market["defaultProvider"],
+search = dict(marketId=market["marketId"],
               query="SSD NVMe 4 ТБ", maxItems=50, filters={"maxPrice": 20000})
 estimate = api.quote(search)
 print(estimate)

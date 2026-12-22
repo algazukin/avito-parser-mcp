@@ -49,12 +49,11 @@ async function main() {
       }
       const catalog = await request('markets');
       const market = catalog.markets.find(item => item.marketId === 'avito-ru');
-      const source = market?.providers.find(item => item.enabled && item.provider === market.defaultProvider);
-      if (!source) {
+      if (!market) {
         throw new Error('Check Avito access in your workspace.');
       }
       return request('collections/quote', {
-        marketId: market.marketId, provider: source.provider, query: value, maxItems: 50
+        marketId: market.marketId, query: value, maxItems: 50
       });
     }
     default: {
