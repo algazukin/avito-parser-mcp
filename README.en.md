@@ -75,7 +75,7 @@ On `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`, report 
 
 ## Check the request balance
 
-Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Trial requests are spent first. Purchased packs add to the balance and never expire. There is no automatic renewal.
+Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Purchased packs add to the balance and never expire. There is no automatic renewal.
 
 Fetching one page of fresh results typically uses one request. Fetching a full listing can use another request. Reading saved data and estimating usage are free.
 
@@ -114,7 +114,7 @@ Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Guest 
 
 > I'd like to track Trek Marlin 6 bikes up to 45,000 RUB daily at 09:00 Moscow time. Check for an existing monitor first. Estimate usage for this month and next month at 50 listings per check. Wait for my approval before scheduling anything.
 
-Monitors use trial requests by default. Before spending purchased requests, agree on [per-check and monthly caps](https://findahead.ru/en/docs/monitor.md) with the user. The monthly cap limits spending. Unused requests carry over.
+Show the maximum requests per check and the available balance. Confirm the schedule, time zone and use of the shared request balance before passing the approved settings to [create_monitor](https://findahead.ru/en/docs/monitor.md).
 
 Checks run on the server even when the chat is closed. The first run establishes a baseline. A missing listing may have moved to another results page. Each price reflects the seller's asking price at `observedAt` and can change later.
 

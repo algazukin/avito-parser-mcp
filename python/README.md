@@ -50,7 +50,7 @@ print(api.price_drops(page_size=5)["items"])
 
 ## Check prices and available requests
 
-Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Trial requests are used first. Purchased requests stack and never expire.
+Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Purchased requests stack and never expire.
 
 Read the public [request pack catalog](https://findahead.ru/en/pricing/) without a key using Python's standard library. The price is in minor units. A pack can appear in the catalog while checkout is disabled.
 
@@ -102,6 +102,6 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 
 ## Кратко по-русски
 
-`guest_tools()` проверяет подключение без расхода. При обрыве связи повторяйте `guest_search` с того же внешнего IP, тем же UUID и теми же параметрами. Гостевой лимит учитывается отдельно. [Бессрочные пакеты](https://findahead.ru/ru/pricing/) суммируются. Пробные запросы расходуются первыми. [Как проверить баланс и расход](https://findahead.ru/ru/docs/usage.md).
+`guest_tools()` проверяет подключение без расхода. При обрыве связи повторяйте `guest_search` с того же внешнего IP, тем же UUID и теми же параметрами. Гостевой лимит учитывается отдельно. [Бессрочные пакеты](https://findahead.ru/ru/pricing/) суммируются. [Как проверить баланс и расход](https://findahead.ru/ru/docs/usage.md).
 
 Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
