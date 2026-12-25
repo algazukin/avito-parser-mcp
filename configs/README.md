@@ -1,8 +1,8 @@
 # Guest MCP configurations
 
-No key is required. Merge the entry into your existing file and reconnect. Do not overwrite other server entries. Check `tools/list` for `guest_search` before using a search.
+Connect to `https://findahead.ru/mcp` over Streamable HTTP without an `Authorization` header. Merge the entry into your existing file and reconnect. Do not overwrite other server entries. Check `tools/list` for `guest_search` before using a search.
 
-Скопируйте запись FindAhead в нужный файл, сохранив остальные подключения. Перезапустите клиент. Для гостевого режима не передавайте заголовок Authorization.
+Скопируйте запись FindAhead в нужный файл, сохранив остальные подключения. Перезапустите клиент. Для гостевого доступа подключите `https://findahead.ru/mcp` через Streamable HTTP без заголовка `Authorization`.
 
 The guest connection exposes `search_locations` and `search_categories` for directory lookups, `guest_search` for a fresh page and `get_guest_selection` for listings shared on the site. [Browser workflow](../README.en.md#search-in-a-browser)
 
