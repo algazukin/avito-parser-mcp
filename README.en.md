@@ -47,6 +47,8 @@ Add the server to your project's `.cursor/mcp.json`.
 
 > Find a piano tutor on Avito for in-person lessons in Saint Petersburg. Set the city as a separate filter and sort by relevance. Show up to five listings with links. Flag any listings where the city or lesson format is unclear. Ask me before fetching another page.
 
+> Find SSD NVMe drives up to 20,000 RUB in Saint Petersburg and within 25 km of the city. Search titles only, require Avito Delivery and show the cheapest first. Tell me before searching if any filter is unavailable.
+
 If you already set filters on Avito, copy the public results URL and ask your assistant to search using that link. Keep account links, private messages and credentials out of the request.
 
 ### Pass filters to MCP
@@ -67,10 +69,32 @@ Check that `tools/list` includes `guest_search`. For the piano tutor example, us
 | --- | --- |
 | `query` | Search terms. Pass the city separately. Omit for a category-only search or a URL. |
 | `location` | Russian city or region name, Avito URL slug or string ID. For Saint Petersburg use `Санкт-Петербург`, `sankt-peterburg` or `"653240"`. Omit for online lessons available anywhere. |
+| `radius` | An integer from 1 to 500 km. Extends the search around the place specified in `location` or the Avito URL. |
+| `deliveryOnly` | Set to `true` to keep only listings with confirmed Avito Delivery. |
+| `titleOnly` | Set to `true` to search titles only. Provide search terms in `query` or the URL. |
 | `category` | Avito category slug such as `avtomobili` or a string ID. Omit if unsure. |
 | `sort` | `relevance` for best matches, `newest` for newest first, `price_asc` for cheapest first or `price_desc` for most expensive first. Without a URL the default is `newest`. |
 | `minPrice`, `maxPrice` | Lower and upper asking price in RUB. Either bound can be used alone. |
 | `link` | Public HTTPS URL of an Avito results or category page. Omit `query`. Explicit filters override URL settings. Omit `sort` to preserve the URL's ordering. |
+
+**Check availability first.** In the `tools/list` response, look at `inputSchema.properties` for `guest_search`. If a field is missing, ask the user before dropping that condition. This check is free.
+
+For the SSD example, pass all arguments at the top level of `guest_search`. Replace `requestId` with a fresh UUID.
+
+```json
+{
+  "requestId": "b778bcab-c7b7-4e51-9586-d9cc09467dc3",
+  "query": "SSD NVMe",
+  "location": "Санкт-Петербург",
+  "radius": 25,
+  "deliveryOnly": true,
+  "titleOnly": true,
+  "maxPrice": 20000,
+  "sort": "price_asc"
+}
+```
+
+Omit `deliveryOnly`, `titleOnly` and `radius` to keep the URL settings. An explicit `false` disables the corresponding delivery or title restriction.
 
 A public results URL needs just two fields. This example searches for cars in Moscow and keeps Avito's original ordering.
 
@@ -130,13 +154,25 @@ Store the key in the client's `FINDAHEAD_TOKEN` environment variable. For Codex,
 
 Choose a marketplace using `get_markets` or `GET /api/markets`. For Avito, set `marketId` to `avito-ru`. FindAhead handles the connection. Omit `provider`. Keep the same marketplace when estimating usage, running a search and scheduling checks.
 
-Free workspace quote
+For a workspace search, check `get_markets` → `searchRules` → `optional` for the `Search` operation. Here is a free quote for the same SSD search.
 
 ```json
-{"marketId":"avito-ru","query":"SSD NVMe 4 ТБ","maxItems":50,"filters":{"location":"Санкт-Петербург","maxPrice":20000,"sort":"price_asc"}}
+{
+  "marketId": "avito-ru",
+  "query": "SSD NVMe",
+  "maxItems": 50,
+  "filters": {
+    "location": "Санкт-Петербург",
+    "radius": 25,
+    "deliveryOnly": true,
+    "titleOnly": true,
+    "maxPrice": 20000,
+    "sort": "price_asc"
+  }
+}
 ```
 
-Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Workspace searches put `location`, `category`, `sort`, price bounds and `link` inside `filters`. In `guest_search` these arguments are top-level.
+Send this payload to `get_search_quote` or `POST /api/collections/quote`. After approval, reuse the same `filters` object in `search_listings` and keep it unchanged for subsequent pages. To filter saved listings by delivery, use `isDeliveryAvailable=true` in `get_offers`.
 
 To [search by URL](https://findahead.ru/en/docs/search.md), pass `filters.link` and omit `query` and `additionalQueries`. For scheduled checks, pass the same URL in `settings.filters.link` for the forecast and monitor creation. Check `searchRules` in `get_markets` for page limits. To preserve the original order, call `get_offers` with the run ID and omit `sortBy` and `descending`.
 
@@ -161,7 +197,28 @@ If `tools/list` shows `includeLocations` and `locationId` on the tool, you can s
 
 ### Monitoring example
 
-> I'd like to track Trek Marlin 6 bikes up to 45,000 RUB daily at 09:00 Moscow time. Check for an existing monitor first. Estimate usage for this month and next month at 50 listings per check. Wait for my approval before scheduling anything.
+> Track Trek Marlin 6 bikes up to 45,000 RUB in Moscow and within 50 km of the city. Match the model in titles only. Check daily at 09:00 Moscow time. Check for an existing monitor first. Estimate usage for this month and next month at 50 listings per check. Wait for my approval before scheduling anything.
+
+Call `get_monitor_forecast` for a free estimate. Put the search conditions in `settings.filters` and reuse them unchanged in `create_monitor`.
+
+```json
+{
+  "marketId": "avito-ru",
+  "settings": {
+    "query": "Trek Marlin 6",
+    "filters": {
+      "location": "Москва",
+      "radius": 50,
+      "titleOnly": true,
+      "maxPrice": 45000
+    },
+    "maxItems": 50,
+    "timeZone": "Europe/Moscow",
+    "localTime": "09:00",
+    "intervalMinutes": 1440
+  }
+}
+```
 
 Show the maximum requests per check and the available balance. Confirm the schedule, time zone and use of the shared request balance before passing the approved settings to [create_monitor](https://findahead.ru/en/docs/monitor.md).
 

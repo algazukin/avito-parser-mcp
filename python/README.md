@@ -15,7 +15,7 @@ client = FindAhead()
 print([tool["name"] for tool in client.guest_tools()])  # Does not consume quota
 ```
 
-The next call uses one guest search, including when there are zero matches. Each network address currently shares up to 3 searches. This Python method reads the first page of up to 50 listings. For location, category, sorting, a public search URL or another page, use [the MCP tool directly](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#pass-filters-to-mcp).
+The next call uses one guest search, including when there are zero matches. Each network address currently shares up to 3 searches. This Python method reads the first page of up to 50 listings. For `deliveryOnly`, `titleOnly`, `radius`, location, category, sorting, a public search URL or another page, use [the MCP tool directly](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#pass-filters-to-mcp).
 
 ```python
 from uuid import uuid4
@@ -74,13 +74,15 @@ With a workspace key, `GET /api/subscription?additionalRequests=10` returns the 
 
 Select Avito by `marketId` and omit `provider`. FindAhead selects the connection. Keep the same search parameters for the quote and the approved run.
 
-A quote requires search permission and does not start a search.
+A quote requires search permission and does not start a search. Check the `Search` rule in `api.markets()` for supported filters before using the example below. `deliveryOnly` requires Avito Delivery, `titleOnly` matches the query in titles, and `radius` extends the search by 1–500 km around the specified location. For saved listings, use `api.offers(isDeliveryAvailable=True)`.
 
 ```python
 market = next(m for m in api.markets()["markets"] if m["marketId"] == "avito-ru")
 search = dict(marketId=market["marketId"],
               query="SSD NVMe 4 ТБ", maxItems=50,
-              filters={"location": "Санкт-Петербург", "maxPrice": 20000, "sort": "price_asc"})
+              filters={"location": "Санкт-Петербург", "radius": 25,
+                       "deliveryOnly": True, "titleOnly": True,
+                       "maxPrice": 20000, "sort": "price_asc"})
 estimate = api.quote(search)
 print(estimate)
 ```
@@ -106,3 +108,5 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 `guest_tools()` проверяет подключение без расхода. При обрыве связи повторяйте `guest_search` с того же внешнего IP, тем же UUID и теми же параметрами. Гостевой лимит учитывается отдельно. [Бессрочные пакеты](https://findahead.ru/ru/pricing/) суммируются. [Как проверить баланс и расход](https://findahead.ru/ru/docs/usage.md).
 
 Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
+
+В `quote` и `start_search` указывайте `deliveryOnly` (Авито Доставка), `titleOnly` (только заголовки) и `radius` (1–500 км вокруг места из `location`) в словаре `filters`. Сначала проверьте доступность полей в `api.markets()`. Для гостевого поиска с этими фильтрами используйте [MCP напрямую](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#как-передать-фильтры-в-mcp).
