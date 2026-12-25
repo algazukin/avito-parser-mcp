@@ -4,7 +4,7 @@
 
 Search Avito listings and compare asking prices with source links. FindAhead hosts the MCP server so you can get started without installing a scraper, running a browser for data collection or setting up a proxy.
 
-**Up to 3 free searches without signup or an API key.** Use `https://findahead.ru/mcp` over Streamable HTTP with authentication disabled. Checking `tools/list` is free. Each successful `guest_search` returns up to 50 first-page listings and uses one search, even if there are no matches.
+**Up to 3 free searches without signup or an API key.** Use `https://findahead.ru/mcp` over Streamable HTTP with authentication disabled. Checking `tools/list` is free. Each successful `guest_search` returns one page of up to 50 listings and uses one search, even if there are no matches.
 
 The website and MCP share one allowance per public IPv4 address or IPv6 /64, with no automatic reset. A cloud client may share its address with others. Service capacity limits apply. Check `remainingSearches` in the response. Your first organization gets 5 separate trial requests once at signup. Price history and scheduled monitoring require an account.
 
@@ -45,7 +45,42 @@ Add the server to your project's `.cursor/mcp.json`.
 
 > Run one guest search on Avito for “SSD NVMe 4 ТБ” under 20,000 RUB. Shortlist up to five PCIe 4.0 drives. Exclude adapters, heatsinks and complete PCs. Show the model, asking price, source link and observation time for each. List any drives with unconfirmed capacity or PCIe generation separately.
 
-Look for `guest_search` in `tools/list`. It accepts a single `query`, a fresh UUID as `requestId` and optional `minPrice` and `maxPrice` in RUB. Your assistant can filter the returned page locally. A successful search uses one request even if it returns no matches.
+> Find a piano tutor on Avito for in-person lessons in Saint Petersburg. Set the city as a separate filter and sort by relevance. Show up to five listings with links. Flag any listings where the city or lesson format is unclear. Ask me before fetching another page.
+
+If you already set filters on Avito, copy the public results URL and ask your assistant to search using that link. Keep account links, private messages and credentials out of the request.
+
+### Pass filters to MCP
+
+Check that `tools/list` includes `guest_search`. For the piano tutor example, use the following arguments. Replace `requestId` with a fresh UUID for each new search.
+
+```json
+{
+  "requestId": "f65cb603-2914-4601-8c28-3999ece72a04",
+  "query": "репетитор по фортепиано",
+  "location": "Санкт-Петербург",
+  "category": "predlozheniya_uslug",
+  "sort": "relevance"
+}
+```
+
+| Parameter | How to use it |
+| --- | --- |
+| `query` | Search terms. Pass the city separately. Omit for a category-only search or a URL. |
+| `location` | Russian city or region name, Avito URL slug or string ID. For Saint Petersburg use `Санкт-Петербург`, `sankt-peterburg` or `"653240"`. Omit for online lessons available anywhere. |
+| `category` | Avito category slug such as `avtomobili` or a string ID. Omit if unsure. |
+| `sort` | `relevance` for best matches, `newest` for newest first, `price_asc` for cheapest first or `price_desc` for most expensive first. Without a URL the default is `newest`. |
+| `minPrice`, `maxPrice` | Lower and upper asking price in RUB. Either bound can be used alone. |
+| `link` | Public HTTPS URL of an Avito results or category page. Omit `query`. Explicit filters override URL settings. Omit `sort` to preserve the URL's ordering. |
+
+A public results URL needs just two fields. This example searches for cars in Moscow and keeps Avito's original ordering.
+
+```json
+{"requestId":"f02b575d-a5af-4676-b141-a74dac87c34d","link":"https://www.avito.ru/moskva/avtomobili?q=Porsche"}
+```
+
+**Next page.** If `hasNextPage=true` and you have searches left, fetch another page only when the user asks. Keep all search settings, pass the previous `requestId` as `afterRequestId` and generate a new `requestId`. This uses another search. For a network retry, reuse the original UUID, arguments and public IP.
+
+Check `offers[].location` and `offers[].locationId`. You can reuse the ID as `location` in another search. Flag unconfirmed locations and report incomplete results when `isPartial=true`.
 
 ## Ready-to-use integrations
 
@@ -63,7 +98,7 @@ Both [examples](examples/) use Node.js 22 or later with no additional packages. 
 node examples/guest.mjs
 ```
 
-**Search Avito once** using one guest request.
+**Search Avito once** using one guest request. The script supports a query, a maximum price and a retry UUID. Use an MCP client for the other filters.
 
 ```sh
 node examples/guest.mjs --search "SSD NVMe 4 ТБ" --max-price 20000
@@ -98,10 +133,12 @@ Choose a marketplace using `get_markets` or `GET /api/markets`. For Avito, set `
 Free workspace quote
 
 ```json
-{"marketId":"avito-ru","query":"SSD NVMe 4 TB","maxItems":50,"filters":{"maxPrice":20000}}
+{"marketId":"avito-ru","query":"SSD NVMe 4 ТБ","maxItems":50,"filters":{"location":"Санкт-Петербург","maxPrice":20000,"sort":"price_asc"}}
 ```
 
-Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Guest searches already target Avito.
+Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Workspace searches put `location`, `category`, `sort`, price bounds and `link` inside `filters`. In `guest_search` these arguments are top-level.
+
+To [search by URL](https://findahead.ru/en/docs/search.md), pass `filters.link` and omit `query` and `additionalQueries`. For scheduled checks, pass the same URL in `settings.filters.link` for the forecast and monitor creation. Check `searchRules` in `get_markets` for page limits. To preserve the original order, call `get_offers` with the run ID and omit `sortBy` and `descending`.
 
 | Task | MCP tools |
 | --- | --- |
@@ -111,6 +148,18 @@ Pass this payload to `get_search_quote` or `POST /api/collections/quote`. Guest 
 | Check for conflicting details | `compare_offers` with `includeEvidence=true` |
 | Schedule checks | `list_monitors` → `get_monitor_forecast` → approval → `create_monitor` |
 | Find price drops | `list_monitor_events` with `type="PriceDecreased"` |
+
+### Choose a city or region in saved results
+
+In `get_offers` and `list_monitor_events`, use `location` to match part of a name or `hasLocation=false` for listings with no known location.
+
+If `tools/list` shows `includeLocations` and `locationId` on the tool, you can select a city or region by ID. FindAhead looks up the listing's `product.locationId` in the Avito directory and uses the source name if the ID is missing or unknown.
+
+1. Call `get_offers({"latestOnly":true,"includeLocations":true,"pageSize":1})`. The `locations` array covers all pages matching the other filters. Cities have a `region` name. Regions have `isRegion=true`.
+2. Pass the selected `marketId` and `locationId` together and omit `location`. For example, `get_offers({"latestOnly":true,"marketId":"avito-ru","locationId":"621557"})` selects Saki. Use `"621550"` for all of Crimea, including Simferopol and Yevpatoria when present.
+3. Use a name search for records without an ID. If only a region is known, leave the city unconfirmed. When paging through monitor events, reuse the same `snapshot`.
+
+### Monitoring example
 
 > I'd like to track Trek Marlin 6 bikes up to 45,000 RUB daily at 09:00 Moscow time. Check for an existing monitor first. Estimate usage for this month and next month at 50 listings per check. Wait for my approval before scheduling anything.
 

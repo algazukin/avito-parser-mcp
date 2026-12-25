@@ -15,7 +15,7 @@ client = FindAhead()
 print([tool["name"] for tool in client.guest_tools()])  # Does not consume quota
 ```
 
-The next call uses one guest search, including when there are zero matches. Each network address currently shares up to 3 searches. The service returns up to 50 distinct listings from the first page.
+The next call uses one guest search, including when there are zero matches. Each network address currently shares up to 3 searches. This Python method reads the first page of up to 50 listings. For location, category, sorting, a public search URL or another page, use [the MCP tool directly](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#pass-filters-to-mcp).
 
 ```python
 from uuid import uuid4
@@ -79,7 +79,8 @@ A quote requires search permission and does not start a search.
 ```python
 market = next(m for m in api.markets()["markets"] if m["marketId"] == "avito-ru")
 search = dict(marketId=market["marketId"],
-              query="SSD NVMe 4 ТБ", maxItems=50, filters={"maxPrice": 20000})
+              query="SSD NVMe 4 ТБ", maxItems=50,
+              filters={"location": "Санкт-Петербург", "maxPrice": 20000, "sort": "price_asc"})
 estimate = api.quote(search)
 print(estimate)
 ```
