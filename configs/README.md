@@ -4,6 +4,10 @@ No key is required. Merge the entry into your existing file and reconnect. Do no
 
 Скопируйте запись FindAhead в нужный файл, сохранив остальные подключения. Перезапустите клиент. Для гостевого режима не передавайте заголовок Authorization.
 
+The guest connection exposes `search_locations` and `search_categories` for directory lookups, `guest_search` for a fresh page and `get_guest_selection` for listings shared on the site. [Browser workflow](../README.en.md#search-in-a-browser)
+
+В гостевом режиме проверьте четыре инструмента. `search_locations` и `search_categories` ищут по справочникам, `guest_search` запускает поиск, `get_guest_selection` читает подтверждённую подборку. [Как работать в браузере](../README.md#поиск-в-браузере)
+
 | Client | Example | Location |
 | --- | --- | --- |
 | [Codex](https://developers.openai.com/codex/mcp/) | [TOML](codex.toml) | `~/.codex/config.toml` |
@@ -11,4 +15,4 @@ No key is required. Merge the entry into your existing file and reconnect. Do no
 | [Cursor](https://cursor.com/guides/coding-agent-mcp) | [JSON](cursor.json) | `.cursor/mcp.json` |
 | [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) | [JSON](vscode.json) | `.vscode/mcp.json` |
 
-[Workspace access in English](https://findahead.ru/en/docs/#connect) · [Подключение с ключом](https://findahead.ru/ru/docs/#connect)
+[Workspace access in English](https://findahead.ru/en/docs/#connect) | [Подключение с ключом](https://findahead.ru/ru/docs/#connect)
