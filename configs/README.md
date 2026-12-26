@@ -4,9 +4,9 @@ Connect to `https://findahead.ru/mcp` over Streamable HTTP without an `Authoriza
 
 Скопируйте запись FindAhead в нужный файл, сохранив остальные подключения. Перезапустите клиент. Для гостевого доступа подключите `https://findahead.ru/mcp` через Streamable HTTP без заголовка `Authorization`.
 
-The three guest tools are `search_locations` and `search_categories` for directory lookups and `guest_search` for a fresh page. To read a selection shared from FindAhead, [open its temporary web link](../README.en.md#search-in-a-browser). If the assistant cannot open links, copy the listings as text.
+Check the allowance for free with `get_guest_allowance`. Only `guest_search` uses a search. [See all eight guest tools](../README.en.md#guest-mcp-tools). To read a selection shared from FindAhead, [open its temporary web link](../README.en.md#search-in-a-browser). If the assistant cannot open links, copy the listings as text.
 
-В гостевом режиме доступны три инструмента. `search_locations` и `search_categories` ищут по справочникам, `guest_search` загружает страницу с Авито. Для чтения подборки с сайта [откройте временную ссылку](../README.md#поиск-в-браузере). Если ИИ не открывает ссылки, скопируйте объявления текстом.
+Проверьте остаток бесплатно через `get_guest_allowance`. Только `guest_search` расходует попытку. [Все восемь гостевых инструментов](../README.md#гостевые-инструменты-mcp). Для чтения подборки с сайта [откройте временную ссылку](../README.md#поиск-в-браузере). Если ИИ не открывает ссылки, скопируйте объявления текстом.
 
 | Client | Example | Location |
 | --- | --- | --- |

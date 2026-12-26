@@ -4,6 +4,8 @@ import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({
   options: {
+    allowance: { type: 'boolean' },
+    result: { type: 'string' },
     search: { type: 'string' },
     'max-price': { type: 'string' },
     'request-id': { type: 'string' }
@@ -52,6 +54,18 @@ async function send(message) {
 }
 
 async function main() {
+  if ([values.allowance, values.result, values.search].filter(value => value !== undefined).length > 1) {
+    throw new Error('Choose one of --allowance, --result or --search.');
+  }
+  if (values.search === undefined && (values['max-price'] !== undefined || values['request-id'] !== undefined)) {
+    throw new Error('--max-price and --request-id require --search.');
+  }
+
+  const id = values.result ?? values['request-id'];
+  if (id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error('Use the private UUIDv4 from the original guest search.');
+  }
+
   const hello = await send({
     id: 1, method: 'initialize',
     params: {
@@ -62,32 +76,45 @@ async function main() {
   headers['MCP-Protocol-Version'] = hello.protocolVersion;
   await send({ method: 'notifications/initialized' });
   const { tools } = await send({ id: 2, method: 'tools/list', params: {} });
-  const guest = tools.find(tool => tool.name === 'guest_search');
-  if (!guest) {
-    throw new Error('Guest search is unavailable. Check https://findahead.ru/en/mcp/');
-  }
-
-  if (values.search === undefined) {
-    console.log(JSON.stringify({ instructions: hello.instructions, tool: guest.name, input: guest.inputSchema }, null, 2));
+  const names = tools.map(tool => tool.name);
+  let name;
+  const args = {};
+  if (values.allowance) {
+    name = 'get_guest_allowance';
+  } else if (values.result !== undefined) {
+    name = 'get_guest_result';
+    args.requestId = values.result;
+  } else if (values.search !== undefined) {
+    name = 'guest_search';
+    args.requestId = values['request-id'] ?? randomUUID();
+    args.query = values.search;
+    if (values['max-price'] !== undefined) {
+      if (!/^\d+$/.test(values['max-price']) || !Number.isSafeInteger(Number(values['max-price']))) {
+        throw new Error('Use a non-negative integer in RUB for --max-price.');
+      }
+      args.maxPrice = Number(values['max-price']);
+    }
+  } else {
+    const guest = tools.find(tool => tool.name === 'guest_search');
+    console.log(JSON.stringify({
+      instructions: hello.instructions, tools: names, tool: guest?.name, input: guest?.inputSchema
+    }, null, 2));
     return;
   }
 
-  const requestId = values['request-id'] ?? randomUUID();
-  const args = { requestId, query: values.search };
-  if (values['max-price'] !== undefined) {
-    if (!/^\d+$/.test(values['max-price']) || !Number.isSafeInteger(Number(values['max-price']))) {
-      throw new Error('Use a non-negative integer in RUB for --max-price.');
-    }
-    args.maxPrice = Number(values['max-price']);
+  if (!names.includes(name)) {
+    throw new Error(`${name} is unavailable. Check https://findahead.ru/en/mcp/`);
+  }
+  if (name === 'guest_search' && process.stderr.isTTY) {
+    console.error(`Keep this UUID private. For free recovery on the same network, use --result ${args.requestId}`);
   }
 
-  console.error(`For a network retry, keep the same arguments and use --request-id ${requestId}`);
   const result = await send({
-    id: 3, method: 'tools/call', params: { name: guest.name, arguments: args }
+    id: 3, method: 'tools/call', params: { name, arguments: args }
   });
   const payload = result.structuredContent ?? JSON.parse(result.content[0].text);
   console.log(JSON.stringify(payload, null, 2));
-  if (result.content[1]?.text) {
+  if (result.content?.[1]?.text) {
     console.error(result.content[1].text);
   }
   if (result.isError) {

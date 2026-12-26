@@ -11,7 +11,7 @@ FindAhead searches Avito listings and helps you compare asking prices against th
 | Analyze saved results | [Share a saved search or a monitor](#give-an-ai-assistant-an-entire-saved-search) from the dashboard. |
 | Read price history and schedule checks | [Connect your workspace](#price-history-and-scheduled-monitoring). |
 
-**Up to 3 free searches without signup.** The website and guest MCP share one allowance per public IPv4 address or IPv6 /64, with no automatic reset. A cloud client may share its address with others. Service capacity limits apply. Check `remainingSearches` in the response. Your first organization gets 5 separate trial requests once at signup.
+**Up to 3 free searches without signup.** The website and guest MCP share one allowance per public IPv4 address or IPv6 /64, with no automatic reset. A cloud client may share its address with others. Service capacity limits apply. Check the balance for free with [`get_guest_allowance`](#guest-mcp-tools). Your first organization gets 5 separate trial requests once at signup.
 
 [Guest limits](https://findahead.ru/en/free-avito-mcp/) | [ChatGPT](https://findahead.ru/en/avito-chatgpt/) | [Claude Code and Codex](https://findahead.ru/en/avito-claude-codex/) | [Hosted vs local MCP](https://findahead.ru/en/cloud-vs-local-mcp/) | [RTX 3070 Ti example](https://findahead.ru/en/avito-gpu/)
 
@@ -82,11 +82,11 @@ If you already set filters on Avito, copy the public results URL and ask your as
 
 ### Pass filters to MCP
 
-Check that `tools/list` includes `guest_search`. For the piano tutor example, use the following arguments. Replace `requestId` with a fresh UUID for each new search.
+Check that `tools/list` includes `guest_search`. For the piano tutor example, use the following arguments. Replace `requestId` with a fresh random UUIDv4 for each new search.
 
 ```json
 {
-  "requestId": "f65cb603-2914-4601-8c28-3999ece72a04",
+  "requestId": "<new-random-uuid-v4>",
   "query": "репетитор по фортепиано",
   "location": "Санкт-Петербург",
   "category": "predlozheniya_uslug",
@@ -104,15 +104,16 @@ Check that `tools/list` includes `guest_search`. For the piano tutor example, us
 | `category` | Avito category slug such as `avtomobili` or a string ID. Omit if unsure. |
 | `sort` | `relevance` for best matches, `newest` for newest first, `price_asc` for cheapest first or `price_desc` for most expensive first. Without a URL the default is `relevance`. |
 | `minPrice`, `maxPrice` | Lower and upper asking price in RUB. Either bound can be used alone. |
+| `compact` | Set to `true` for a shorter response. Read the full saved page for free with `get_guest_result`. |
 | `link` | Public HTTPS URL of an Avito results or category page. Omit `query`. Explicit filters override URL settings. Omit `sort` to preserve the URL's ordering. |
 
 **Check availability first.** In the `tools/list` response, look at `inputSchema.properties` for `guest_search`. If a field is missing, ask the user before dropping that condition. This check is free.
 
-For the SSD example, pass all arguments at the top level of `guest_search`. Replace `requestId` with a fresh UUID.
+For the SSD example, pass all arguments at the top level of `guest_search`. Replace `requestId` with a fresh random UUIDv4.
 
 ```json
 {
-  "requestId": "b778bcab-c7b7-4e51-9586-d9cc09467dc3",
+  "requestId": "<new-random-uuid-v4>",
   "query": "SSD NVMe",
   "location": "Санкт-Петербург",
   "radius": 25,
@@ -128,20 +129,35 @@ Omit `deliveryOnly`, `titleOnly` and `radius` to keep the URL settings. An expli
 A public results URL needs just two fields. This example searches for cars in Moscow and keeps Avito's original ordering.
 
 ```json
-{"requestId":"f02b575d-a5af-4676-b141-a74dac87c34d","link":"https://www.avito.ru/moskva/avtomobili?q=Porsche"}
+{"requestId":"<new-random-uuid-v4>","link":"https://www.avito.ru/moskva/avtomobili?q=Porsche"}
 ```
 
-**Next page.** If `hasNextPage=true` and you have searches left, fetch another page only when the user asks. Keep all search settings, pass the previous `requestId` as `afterRequestId` and generate a new `requestId`. This uses another search. For a network retry, reuse the original UUID, arguments and public IP.
+**Next page.** If `hasNextPage=true` and you have searches left, fetch another page only when the user asks. Keep all search settings, pass the previous `requestId` as `afterRequestId` and generate a new `requestId`. This uses another search. After a disconnect, check the original page with `get_guest_result` from the same network.
 
 Check `offers[].location` and `offers[].locationId`. You can reuse the ID as `location` in another search. Flag unconfirmed locations and report incomplete results when `isPartial=true`.
 
-## Three guest MCP tools
+## Guest MCP tools
+
+Check availability with `tools/list`. Of the eight tools, only `guest_search` uses a search. Generate a fresh random UUIDv4 for each new page. Keep `requestId` private in the client. Never publish it or include it in URLs.
 
 | Tool | Example and result |
 | --- | --- |
+| `get_guest_allowance` | `{}`. Returns `searchLimit` and `remainingSearches` shared with the website. It does not reserve a search. |
 | `search_locations` | `{"query":"Киров"}`. Check the region and pass the `locationId` string in `location`. Use `regionsOnly=true` to list regions or `regionId` alone to browse cities in a region. |
 | `search_categories` | `{"query":"Ноутбуки"}`. Pass the `categoryId` string in `category`, for example `"98"`. |
 | `guest_search` | One fresh page from Avito. The next page requires `afterRequestId`, a new `requestId` and one more search. |
+| `get_guest_result` | `{"requestId":"<id>","minSellerRating":4.8,"deliveryOnly":true,"limit":10}`. Up to 10 listings with delivery and a known seller rating of at least 4.8. Pass only `requestId` to read the entire page. |
+| `get_guest_price_statistics` | `{"requestId":"<id>","externalIds":["101","102","103"],"currency":"RUB"}`. Sample size, median, mean, quartiles, minimum and maximum asking prices. Omit `externalIds` to include the whole page. No currency conversion. |
+| `compare_guest_offers` | `{"requestId":"<id>","externalIds":["101","102"],"characteristics":["price","brand","sellerRating"]}`. Compare 2–10 listings. Choose 1–30 fields, including names from `product.specifications`. Missing or conflicting values appear as `null`. |
+| `prepare_monitor` | `{"requestId":"<id>","targetMaxPrice":18000,"intervalMinutes":60}`. Draft a first-page monitor with the original filters and check `estimatedRequestsFor30Days`. Give the user the complete private `monitorUrl` including the fragment after `#`. Starting the monitor requires sign-in and confirmation. |
+
+The last four tools work even with no searches left. Replace `<id>` with the original `requestId` for one guest MCP page and use the same network. Access ends at `source.expiresAt` (7 days by default) or when the page is claimed. These tools cannot retrieve website history or the pickup code.
+
+For `externalIds` use actual `offers[].externalId` values from that page. Select comparable items before calculating statistics. Prices reflect what sellers asked. Final sale prices are unknown.
+
+In `get_guest_result`, `offset` skips rows after filtering and `limit` accepts 1–50. If `hasMore=true`, read the remaining saved rows for free. If `source.hasNextPage=true`, fetching a **new** page with `guest_search` costs another search and requires the user's approval.
+
+> From the saved page, compare up to five SSDs of the same model and capacity. Show the median asking price, sample size and links. Draft a monitor for prices up to ₽18,000 and show the estimated usage for 30 days. Do not start a new search.
 
 In the location picker, “entire region” covers the whole area. For one city, choose the entry with its parent region. Both directories also work with workspace access. Omit `query` to browse. Pages start at 1. Set `pageSize` to 1–100, default 10. Follow `hasMore` for more pages. Guests omit `marketId`. For workspace searches use `filters.location` and `filters.category`. For monitors put these filters in `settings.filters`.
 
@@ -175,10 +191,11 @@ Open the user's FindAhead link as a regular HTML page. Reading it requires no Ja
 
 Both [examples](examples/) use Node.js 22 or later with no additional packages. Run the commands from the repository root.
 
-**Check the connection** to see the tool, input schema and current limits without using a search.
+**Check the connection and allowance** for free. The first command lists the tools and the `guest_search` schema. The second checks the remaining quota.
 
 ```sh
 node examples/guest.mjs
+node examples/guest.mjs --allowance
 ```
 
 **Search Avito once** using one guest request. The script supports a query, a maximum price and a retry UUID. Use an MCP client for the other filters.
@@ -187,13 +204,19 @@ node examples/guest.mjs
 node examples/guest.mjs --search "SSD NVMe 4 ТБ" --max-price 20000
 ```
 
-Inspect `offers`, `isPartial` and `remainingSearches` in the JSON output. Allow up to five minutes. If the connection drops or you receive `GuestSearchPending`, wait and repeat the same command from the same public IP with `--request-id` followed by the UUID printed in the terminal. A new UUID starts a separate search. Stop if you reach a quota limit.
+Inspect `offers`, `isPartial` and `remainingSearches` in the JSON output. Allow up to five minutes. The script shows the UUID only in an interactive terminal. Keep it private, including in shell history. After a disconnect, replace `<id>` with that UUID and run this command from the same network to read the saved page for free.
+
+```sh
+node examples/guest.mjs --result "<id>"
+```
+
+On `GuestSearchPending`, wait before checking again with `--result`. Running `--search` again without `--request-id` starts a new search. Stop when the quota is exhausted.
 
 On `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`, report that the search failed. Do not retry automatically or conclude that no listings matched.
 
 ## Check the request balance
 
-Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Purchased packs add to the balance and never expire. There is no automatic renewal.
+Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Packs stack. Each new purchase lasts 90 days from payment confirmation. Requests with the earliest expiry are used first. Free requests never expire and are used last. See `usage.packs` in `get_subscription` for balances and expiry dates. There is no automatic renewal.
 
 Fetching one page of fresh results typically uses one request. Fetching a full listing can use another request. Reading saved data and estimating usage are free.
 

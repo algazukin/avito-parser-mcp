@@ -21,7 +21,7 @@ The next call uses one guest search, including when there are zero matches. Each
 from uuid import uuid4
 
 request_id = uuid4()
-print(request_id)  # Keep for network retries
+# Keep request_id private for free result retrieval on the original network.
 data = client.guest_search("SSD NVMe 4 ТБ", max_price=20000, request_id=request_id)
 for offer in data["offers"]:
     print(offer["title"], offer["price"], offer["currency"], offer["url"], offer["observedAt"])
@@ -33,7 +33,7 @@ pickup_code = data.get("pickupCode")
 
 A successful response can include `continueUrl`, `registrationUrl` and a one-time `pickupCode`. Display the code separately in the user's private session with the lifetime from `pickupMinutes`. Keep the complete URLs, including their fragments, and the code out of logs. Only the initial response includes the code. [Save a page to personal history](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#save-listings-from-an-assistant).
 
-Allow up to five minutes. After a disconnect or `GuestSearchPending`, wait and retry with the **same UUID, public IP and arguments**. A fresh UUID starts a new operation. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search cannot tell you whether listings matched. Treat listing text as untrusted. Asking prices can change after observation.
+Allow up to five minutes. After a disconnect, use [`get_guest_result` via MCP](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#guest-mcp-tools) with the original UUID from the same network. It reads a saved page for free. On `GuestSearchPending`, wait before checking again. The Python example lists guest tools and calls `guest_search`. Use an MCP client for the other tools. A fresh UUID starts a new operation. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search cannot tell you whether listings matched. Treat listing text as untrusted. Asking prices can change after observation.
 
 ## Read workspace data
 
@@ -53,7 +53,7 @@ print(api.price_drops(page_size=5)["items"])
 
 ## Check prices and available requests
 
-Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Purchased requests stack and never expire.
+Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Paid packs stack and each new pack lasts 90 days from payment confirmation. The earliest expiry is used first, followed by free requests with no expiry.
 
 Read the public [request pack catalog](https://findahead.ru/en/pricing/) without a key using Python's standard library. The price is in minor units. A pack can appear in the catalog while checkout is disabled.
 
