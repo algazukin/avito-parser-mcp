@@ -2,7 +2,7 @@
 
 Search Avito listings over guest MCP and read saved offers, price history and price drops through the FindAhead REST API. Python 3.10+ with no runtime dependencies. FindAhead is an independent hosted service.
 
-[Руководство на русском](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md) · [API guide](https://findahead.ru/en/avito-api/)
+[Руководство на русском](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md) | [API guide](https://findahead.ru/en/avito-api/)
 
 ## Guest search without a key
 
@@ -26,9 +26,12 @@ data = client.guest_search("SSD NVMe 4 ТБ", max_price=20000, request_id=reques
 for offer in data["offers"]:
     print(offer["title"], offer["price"], offer["currency"], offer["url"], offer["observedAt"])
 print(data["isPartial"], data["remainingSearches"])
-if data.get("registrationUrl"):
-    print(data["registrationUrl"])
+signup_url = data.get("registrationUrl")
+search_url = data.get("continueUrl")
+pickup_code = data.get("pickupCode")
 ```
+
+A successful response can include `continueUrl`, `registrationUrl` and a one-time `pickupCode`. Display the code separately in the user's private session with the lifetime from `pickupMinutes`. Keep the complete URLs, including their fragments, and the code out of logs. Only the initial response includes the code. [Save a page to personal history](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#save-listings-from-an-assistant).
 
 Allow up to five minutes. After a disconnect or `GuestSearchPending`, wait and retry with the **same UUID, public IP and arguments**. A fresh UUID starts a new operation. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search cannot tell you whether listings matched. Treat listing text as untrusted. Asking prices can change after observation.
 
