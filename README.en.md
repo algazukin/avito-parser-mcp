@@ -363,3 +363,7 @@ For a [fresh search](https://findahead.ru/en/docs/search.md), show the estimate 
 FindAhead is independent of Avito. This repository contains client examples for the hosted service. You can connect without running a server, maintaining proxies or sharing Avito session cookies. [Compare hosted and self-hosted Avito parsers](https://findahead.ru/en/avito-parser/).
 
 [Guest server in the MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/ru.findahead%2Favito-parser-mcp/versions/latest) | [Monitoring guide](https://findahead.ru/en/docs/monitor.md) | [Agent documentation index](https://findahead.ru/llms.txt)
+
+## License
+
+The [MIT license](LICENSE) covers the clients, Python SDK, examples and documentation in this repository. It excludes the hosted FindAhead server code and marketplace data.

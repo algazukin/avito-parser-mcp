@@ -363,3 +363,7 @@ node examples/workspace.mjs quote "SSD NVMe 4 ТБ"
 FindAhead работает независимо от Авито. В этом репозитории собраны клиенты и примеры для облачного сервиса. Для подключения не нужны собственный сервер, прокси и cookies аккаунта Авито. Если выбираете между облаком и локальным парсером, [сравните варианты](https://findahead.ru/ru/avito-parser/).
 
 [Гостевой сервер в MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/ru.findahead%2Favito-parser-mcp/versions/latest) | [Мониторинг](https://findahead.ru/ru/docs/monitor.md) | [Справка для агентов](https://findahead.ru/llms.txt)
+
+## Лицензия
+
+[MIT](LICENSE) распространяется на клиентский код, Python SDK, примеры и документацию в этом репозитории. Серверный код FindAhead и данные объявлений в неё не входят.
