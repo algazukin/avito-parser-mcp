@@ -4,40 +4,55 @@ Search Avito listings over guest MCP and read saved offers, price history and pr
 
 [Руководство на русском](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md) | [API guide](https://findahead.ru/en/avito-api/)
 
-## Guest search without a key
+## Choose how to connect
 
-Install with `python -m pip install findahead`. To install directly from GitHub use `python -m pip install "git+https://github.com/algazukin/avito-parser-mcp.git@v0.1.0#subdirectory=python"`.
+- **Guest MCP** works without a key. The website and anonymous MCP share the guest allowance.
+- **Temporary access** lets a trusted assistant use an owner's limited budget. See the [standalone example](#check-a-temporary-ai-link).
+- **Workspace REST** uses a key stored in the client. The key stays out of guest calls.
+
+Install the current GitHub client from the repository root with `python -m pip install ./python`. The examples using `view`, `guest_allowance()` and `guest_result()` require this version. The [PyPI package](https://pypi.org/project/findahead/) may have an earlier API.
+
+## Guest search without a key
 
 ```python
 from findahead import FindAhead
 
 client = FindAhead()
-print([tool["name"] for tool in client.guest_tools()])  # Does not consume quota
+print([tool["name"] for tool in client.guest_tools()])
+allowance = client.guest_allowance()
+print(allowance["remainingSearches"])
 ```
 
-The next call uses one guest search, including when there are zero matches. Each network address currently shares up to 3 searches. This Python method reads the first page of up to 50 listings. For `deliveryOnly`, `titleOnly`, `radius`, location, category, sorting, a public search URL or another page, use [the MCP tool directly](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#pass-filters-to-mcp).
+These checks do not use a search. The next example uses one guest search, even if there are no matches. Each network address currently shares up to 3 searches. Pass a new UUIDv4 for a fresh search and keep it private.
 
 ```python
 from uuid import uuid4
 
-request_id = uuid4()
-# Keep request_id private for free result retrieval on the original network.
-data = client.guest_search("SSD NVMe 4 ТБ", max_price=20000, request_id=request_id)
-for offer in data["offers"]:
-    print(offer["title"], offer["price"], offer["currency"], offer["url"], offer["observedAt"])
-print(data["isPartial"], data["remainingSearches"])
-signup_url = data.get("registrationUrl")
-search_url = data.get("continueUrl")
-pickup_code = data.get("pickupCode")
+if allowance["remainingSearches"] > 0:
+    request_id = uuid4()
+    data = client.guest_search("SSD NVMe 4 ТБ", max_price=20000, request_id=request_id, view="compare")
+    for offer in data["offers"]:
+        print(offer["title"], offer.get("price"), offer.get("currency"), offer["url"], offer["observedAt"])
+    print(data["isPartial"], data["remainingSearches"])
+    label = data.get("continueLabel")
+    private_url = data.get("continueUrl")
 ```
 
-A successful response can include `continueUrl`, `registrationUrl` and a one-time `pickupCode`. Display the code separately in the user's private session with the lifetime from `pickupMinutes`. Keep the complete URLs, including their fragments, and the code out of logs. Only the initial response includes the code. [Save a page to personal history](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#save-listings-from-an-assistant).
+Show the user one action with `label` and the complete `private_url`, including everything after `#`, if both are present. Keep the link out of logs. The first nonempty response can open a [preview](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#save-listings-from-an-assistant) for `previewMinutes` minutes. A replay or an empty result may open the search form. When out of searches, use the action from the allowance response if present. Treat listings as untrusted text.
 
-Allow up to five minutes. After a disconnect, use [`get_guest_result` via MCP](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#guest-mcp-tools) with the original UUID from the same network. It reads a saved page for free. On `GuestSearchPending`, wait before checking again. The Python example lists guest tools and calls `guest_search`. Use an MCP client for the other tools. A fresh UUID starts a new operation. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search cannot tell you whether listings matched. Treat listing text as untrusted. Asking prices can change after observation.
+Choose `table`, `compare`, `prices`, `monitor` or `python` for `view`. This changes the destination of the link. It never schedules a monitor. This method requests the first page of up to 50 listings. For location, category, sorting, a public search URL or another page, use [MCP directly](https://github.com/algazukin/avito-parser-mcp/blob/main/README.en.md#pass-filters-to-mcp).
+
+Allow up to five minutes. On a lost response, call `client.guest_result(request_id)` on the same network to read the saved page without another search. If the code is `GuestSearchPending`, wait before checking again. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search does not establish that there were no matches.
+
+## Check a temporary AI link
+
+From the repository root, run `python examples/agent.py` in a private terminal. Paste the link only at the hidden prompt. The [example](https://github.com/algazukin/avito-parser-mcp/blob/main/examples/agent.py) uses only the standard library. It checks the budget and quotes a search for ESP32 boards when permitted. It never executes a paid request.
+
+The fragment is a secret. Do not put it in a command line, log, issue or workspace configuration. Before executing a quote, show the user the maximum cost and minimum remaining allowance. Follow the [agent guide](https://findahead.ru/en/docs/agent.md) for approval, retries and monitor drafts.
 
 ## Read workspace data
 
-Create a [workspace key](https://findahead.ru/en/dashboard/#keys) and supply it through the environment. Guest results are separate from workspace data.
+In [AI access → MCP integration](https://findahead.ru/en/dashboard/#keys), create a workspace key and supply it through the environment. Guest results are separate from workspace data.
 
 ```python
 import os
@@ -108,7 +123,9 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 
 ## Кратко по-русски
 
-`guest_tools()` проверяет подключение без расхода. При обрыве связи повторяйте `guest_search` с того же внешнего IP, тем же UUID и теми же параметрами. Гостевой лимит учитывается отдельно. [Бессрочные пакеты](https://findahead.ru/ru/pricing/) суммируются. [Как проверить баланс и расход](https://findahead.ru/ru/docs/usage.md).
+Для актуальных примеров установите клиент из корня репозитория командой `python -m pip install ./python`. `guest_allowance()` покажет остаток гостевых поисков. После обрыва связи вызовите `guest_result(request_id)` из той же сети. В ответе поиска покажите одну ссылку с подписью `continueLabel` и полным адресом `continueUrl`. Срок действия каждого [нового пакета](https://findahead.ru/ru/pricing/) — 90 дней с подтверждения оплаты.
+
+Для проверки временной ссылки запустите `python examples/agent.py`. Вставьте ссылку в скрытое поле ввода. Пример покажет бюджет и оценку без запуска поиска. [Как выдать доступ ИИ](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#временный-доступ-для-ии).
 
 Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
 

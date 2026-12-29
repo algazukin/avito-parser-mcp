@@ -24,23 +24,26 @@ class ClientTests(unittest.TestCase):
     def test_guest_call_sends_no_token_and_preserves_uuid(self, connection):
         # // Arrange
         request_id = uuid4()
+        action = {"continueLabel": "Compare listings", "continueUrl": "https://findahead.ru/en/#search?view=compare&preview=example"}
         http = connection.return_value
         http.getresponse.side_effect = [
             Response({"id": 1, "result": {"protocolVersion": "2025-06-18"}}, stream=True),
             Response(None, 202),
             Response({"id": 2, "result": {"tools": [{"name": "guest_search"}]}}),
-            Response({"id": 3, "result": {"structuredContent": {"offers": [], "remainingSearches": 2}}}),
+            Response({"id": 3, "result": {"structuredContent": {"offers": [], "remainingSearches": 2, **action}}}),
         ]
 
         # // Act
-        result = FindAhead("unused").guest_search("SSD", request_id=request_id, max_price=20000)
+        result = FindAhead("unused").guest_search("SSD", request_id=request_id, max_price=20000, view="compare")
 
         # // Assert
         self.assertEqual(2, result["remainingSearches"])
+        self.assertEqual(action["continueUrl"], result["continueUrl"])
+        self.assertEqual(action["continueLabel"], result["continueLabel"])
         self.assertEqual(4, http.request.call_count)
         for call in http.request.call_args_list:
             self.assertNotIn("Authorization", call.args[3])
-        self.assertEqual({"query": "SSD", "requestId": str(request_id), "maxPrice": 20000},
+        self.assertEqual({"query": "SSD", "requestId": str(request_id), "maxPrice": 20000, "view": "compare"},
                          json.loads(http.request.call_args.args[2])["params"]["arguments"])
 
     @patch("findahead.HTTPSConnection")
@@ -82,3 +85,47 @@ class ClientTests(unittest.TestCase):
         quote, start = http.request.call_args_list
         self.assertEqual("/api/collections/quote", quote.args[1])
         self.assertEqual(dict(**search, requestId=str(key), limit=caps), json.loads(start.args[2]))
+
+    @patch("findahead.HTTPSConnection")
+    def test_invalid_view_stops_before_search(self, connection):
+        # // Arrange
+        client = FindAhead()
+
+        # // Act
+        with self.assertRaises(ValueError):
+            client.guest_search("SSD", request_id=uuid4(), view="unknown")
+
+        # // Assert
+        connection.assert_not_called()
+
+    @patch("findahead.HTTPSConnection")
+    def test_allowance_and_recovery_use_only_guest_read_tools(self, connection):
+        # // Arrange
+        client = FindAhead("unused")
+        request_id = uuid4()
+        http = connection.return_value
+        handshake = [
+            Response({"id": 1, "result": {"protocolVersion": "2025-06-18"}}),
+            Response(None, 202),
+            Response({"id": 2, "result": {"tools": [{"name": "get_guest_allowance"}, {"name": "get_guest_result"}]}}),
+        ]
+        http.getresponse.side_effect = [
+            *handshake, Response({"id": 3, "result": {"structuredContent": {"remainingSearches": 0}}}),
+            *handshake, Response({"id": 3, "result": {"isError": True, "structuredContent": {"code": "GuestSearchPending"}}}),
+        ]
+
+        # // Act
+        budget = client.guest_allowance()
+        with self.assertRaises(FindAheadError) as pending:
+            client.guest_result(request_id)
+
+        # // Assert
+        self.assertEqual(0, budget["remainingSearches"])
+        self.assertEqual("GuestSearchPending", pending.exception.code)
+        requests = [json.loads(call.args[2]) for call in http.request.call_args_list]
+        self.assertEqual([
+            {"name": "get_guest_allowance", "arguments": {}},
+            {"name": "get_guest_result", "arguments": {"requestId": str(request_id)}},
+        ], [request["params"] for request in requests if request["method"] == "tools/call"])
+        for call in http.request.call_args_list:
+            self.assertNotIn("Authorization", call.args[3])

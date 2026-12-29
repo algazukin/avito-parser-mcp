@@ -7,6 +7,7 @@ const { values } = parseArgs({
     allowance: { type: 'boolean' },
     result: { type: 'string' },
     search: { type: 'string' },
+    view: { type: 'string' },
     'max-price': { type: 'string' },
     'request-id': { type: 'string' }
   }
@@ -57,8 +58,11 @@ async function main() {
   if ([values.allowance, values.result, values.search].filter(value => value !== undefined).length > 1) {
     throw new Error('Choose one of --allowance, --result or --search.');
   }
-  if (values.search === undefined && (values['max-price'] !== undefined || values['request-id'] !== undefined)) {
-    throw new Error('--max-price and --request-id require --search.');
+  if (values.search === undefined && (values.view !== undefined || values['max-price'] !== undefined || values['request-id'] !== undefined)) {
+    throw new Error('--view, --max-price and --request-id require --search.');
+  }
+  if (values.view !== undefined && !['table', 'compare', 'prices', 'monitor', 'python'].includes(values.view)) {
+    throw new Error('Choose table, compare, prices, monitor or python for --view.');
   }
 
   const id = values.result ?? values['request-id'];
@@ -88,6 +92,9 @@ async function main() {
     name = 'guest_search';
     args.requestId = values['request-id'] ?? randomUUID();
     args.query = values.search;
+    if (values.view !== undefined) {
+      args.view = values.view;
+    }
     if (values['max-price'] !== undefined) {
       if (!/^\d+$/.test(values['max-price']) || !Number.isSafeInteger(Number(values['max-price']))) {
         throw new Error('Use a non-negative integer in RUB for --max-price.');
@@ -113,10 +120,8 @@ async function main() {
     id: 3, method: 'tools/call', params: { name, arguments: args }
   });
   const payload = result.structuredContent ?? JSON.parse(result.content[0].text);
+  // The JSON already includes the private action. Do not duplicate its URL on stderr.
   console.log(JSON.stringify(payload, null, 2));
-  if (result.content?.[1]?.text) {
-    console.error(result.content[1].text);
-  }
   if (result.isError) {
     process.exitCode = 1;
   }

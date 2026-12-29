@@ -89,21 +89,36 @@ class FindAhead:
         """Check availability without using a guest search."""
         return self._connect_guest()[1]
 
-    def guest_search(self, query, *, request_id, min_price=None, max_price=None):
-        """Use one guest search. Reuse the UUID and inputs on a network retry."""
-        args = {"query": query, "requestId": str(UUID(str(request_id)))}
-        if min_price is not None:
-            args["minPrice"] = min_price
-        if max_price is not None:
-            args["maxPrice"] = max_price
+    def _guest_call(self, name, args):
         protocol, tools = self._connect_guest()
-        if not any(tool["name"] == "guest_search" for tool in tools):
+        if not any(tool["name"] == name for tool in tools):
             raise FindAheadError(200, {"code": "GuestUnavailable"})
-        result = self._rpc("tools/call", {"name": "guest_search", "arguments": args}, 3, protocol)
+        result = self._rpc("tools/call", {"name": name, "arguments": args}, 3, protocol)
         payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
         if result.get("isError"):
             raise FindAheadError(200, payload)
         return payload
+
+    def guest_allowance(self):
+        """Read the remaining guest allowance without starting a search."""
+        return self._guest_call("get_guest_allowance", {})
+
+    def guest_result(self, request_id):
+        """Recover one saved page on the original network without using a search."""
+        return self._guest_call("get_guest_result", {"requestId": str(UUID(str(request_id)))})
+
+    def guest_search(self, query, *, request_id, min_price=None, max_price=None, view=None):
+        """Use one guest search. Keep the UUID for guest_result on a lost response."""
+        args = {"query": query, "requestId": str(UUID(str(request_id)))}
+        if view is not None:
+            if view not in ("table", "compare", "prices", "monitor", "python"):
+                raise ValueError("Choose table, compare, prices, monitor or python for view")
+            args["view"] = view
+        if min_price is not None:
+            args["minPrice"] = min_price
+        if max_price is not None:
+            args["maxPrice"] = max_price
+        return self._guest_call("guest_search", args)
 
     def markets(self):
         return self._send("/api/markets")
