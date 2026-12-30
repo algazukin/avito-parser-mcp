@@ -14,8 +14,57 @@ def response(payload, status=200):
 
 class AgentPreviewTests(unittest.TestCase):
     link = "https://findahead.ru/ru/agent/#fa_agent_" + "x" * 40
-    budget = {"remainingRequests": 10, "expiresAt": "2030-01-01T00:00:00Z",
-              "hasUncertainSpend": False, "limits": {"allowSearch": True}}
+    budget = {
+        "remainingRequests": 10, "spentRequests": 0, "reservedRequests": 0,
+        "remainingDetails": 0, "remainingSellers": 0, "remainingReviews": 0,
+        "expiresAt": "2030-01-01T00:00:00Z", "hasUncertainSpend": False,
+        "limits": {"totalRequests": 10, "allowSearch": True, "allowNextPage": True,
+                   "allowHistory": False, "allowMonitorDrafts": True},
+    }
+
+    @patch("agent.HTTPSConnection")
+    def test_default_reports_actual_limits_without_quoting(self, connect):
+        # // Arrange
+        http = connect.return_value
+        http.getresponse.return_value = response(self.budget)
+        link = self.link.replace("/ru/", "/en/")
+
+        # // Act
+        with patch("sys.stdout", new_callable=StringIO) as output:
+            preview(link)
+
+        # // Assert
+        http.request.assert_called_once_with("GET", "/api/agent/budget", None, {
+            "Authorization": "Bearer " + link.split("#")[1], "Accept": "application/json",
+        })
+        text = output.getvalue()
+        self.assertIn("Requests available: 10 of 10 Spent: 0 Reserved: 0", text)
+        self.assertIn("Search: True Next page: True Past research: False Monitor drafts: True", text)
+        self.assertIn("Descriptions left: 0 Sellers left: 0 Reviews left: 0", text)
+        self.assertNotIn("fa_agent_", text)
+        http.close.assert_called_once()
+
+    @patch("agent.HTTPSConnection")
+    def test_missing_prefix_and_rejected_grants_never_fall_back_to_guest_search(self, connect):
+        # // Arrange
+        http = connect.return_value
+        http.getresponse.return_value = response({}, 401)
+
+        # // Act
+        with self.assertRaises(ValueError) as incomplete:
+            preview(self.link.replace("fa_agent_", ""))
+        with self.assertRaises(RuntimeError) as denied:
+            preview(self.link, quote_search=True)
+
+        # // Assert
+        self.assertIn("fa_agent_", str(incomplete.exception))
+        self.assertIn("HTTP 401", str(denied.exception))
+        for error in (incomplete.exception, denied.exception):
+            self.assertNotIn("x" * 40, str(error))
+        connect.assert_called_once()
+        http.request.assert_called_once()
+        self.assertEqual(("GET", "/api/agent/budget"), http.request.call_args.args[:2])
+        http.close.assert_called_once()
 
     @patch("agent.HTTPSConnection")
     def test_only_checks_budget_and_quotes(self, connect):
@@ -27,7 +76,7 @@ class AgentPreviewTests(unittest.TestCase):
 
         # // Act
         with patch("sys.stdout", new_callable=StringIO) as output:
-            preview(self.link)
+            preview(self.link, quote_search=True)
 
         # // Assert
         connect.assert_called_once_with("findahead.ru", timeout=30)
@@ -46,13 +95,13 @@ class AgentPreviewTests(unittest.TestCase):
     def test_stops_on_uncertainty_exhaustion_or_denied_search(self, connect):
         # // Arrange
         http = connect.return_value
-        for changes in ({"hasUncertainSpend": True}, {"remainingRequests": 0}, {"limits": {"allowSearch": False}}):
+        for changes in ({"hasUncertainSpend": True}, {"remainingRequests": 0}, {"limits": {**self.budget["limits"], "allowSearch": False}}):
             http.reset_mock()
             http.getresponse.return_value = response({**self.budget, **changes})
 
             # // Act
             with patch("sys.stdout", new_callable=StringIO):
-                preview(self.link)
+                preview(self.link, quote_search=True)
 
             # // Assert
             http.request.assert_called_once()
@@ -69,10 +118,10 @@ class AgentPreviewTests(unittest.TestCase):
         with self.assertRaises(ValueError) as invalid:
             preview(foreign)
         with self.assertRaises(RuntimeError) as redirect:
-            preview(self.link)
+            preview(self.link, quote_search=True)
 
         # // Assert
-        self.assertNotIn("fa_agent_", str(invalid.exception))
+        self.assertNotIn("x" * 40, str(invalid.exception))
         self.assertNotIn("fa_agent_", str(redirect.exception))
         connect.assert_called_once_with("findahead.ru", timeout=30)
         http.request.assert_called_once()

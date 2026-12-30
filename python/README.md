@@ -46,9 +46,9 @@ Allow up to five minutes. On a lost response, call `client.guest_result(request_
 
 ## Check a temporary AI link
 
-From the repository root, run `python examples/agent.py` in a private terminal. Paste the link only at the hidden prompt. The [example](https://github.com/algazukin/avito-parser-mcp/blob/main/examples/agent.py) uses only the standard library. It checks the budget and quotes a search for ESP32 boards when permitted. It never executes a paid request.
+In [AI access → Temporary link](https://findahead.ru/en/dashboard/#agents), choose **Create link → Copy link only**. From the repository root, run `python examples/agent.py` in a private terminal and paste the link at the hidden prompt. The [example](https://github.com/algazukin/avito-parser-mcp/blob/main/examples/agent.py) uses only the standard library. It checks the budget and reports actual permissions and remaining limits. Add `--quote` to also estimate an ESP32 search when permitted. Neither mode starts a search.
 
-The fragment is a secret. Do not put it in a command line, log, issue or workspace configuration. Before executing a quote, show the user the maximum cost and minimum remaining allowance. Follow the [agent guide](https://findahead.ru/en/docs/agent.md) for approval, retries and monitor drafts.
+The authorized budget check uses `GET https://findahead.ru/api/agent/budget` with `Authorization: Bearer TOKEN`. Use the entire fragment after `#` including `fa_agent_`. Keep it out of command lines, logs, issues and workspace configuration. Never use guest search as a fallback. Follow the [agent guide](https://findahead.ru/en/docs/agent.md) for spending approval, retries and monitor drafts.
 
 ## Read workspace data
 
@@ -125,7 +125,7 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 
 Для актуальных примеров установите клиент из корня репозитория командой `python -m pip install ./python`. `guest_allowance()` покажет остаток гостевых поисков. После обрыва связи вызовите `guest_result(request_id)` из той же сети. В ответе поиска покажите одну ссылку с подписью `continueLabel` и полным адресом `continueUrl`. Срок действия каждого [нового пакета](https://findahead.ru/ru/pricing/) — 90 дней с подтверждения оплаты.
 
-Для проверки временной ссылки запустите `python examples/agent.py`. Вставьте ссылку в скрытое поле ввода. Пример покажет бюджет и оценку без запуска поиска. [Как выдать доступ ИИ](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#временный-доступ-для-ии).
+Для проверки [временного доступа](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#временный-доступ-для-ии) нажмите **Создать ссылку → Скопировать только ссылку**. Запустите `python examples/agent.py` из корня репозитория и вставьте ссылку в скрытое поле. Скрипт покажет бюджет, доступные действия и остатки. Команда `python examples/agent.py --quote` дополнительно оценит поиск ESP32 без его запуска. Сохраните префикс `fa_agent_` и не передавайте ссылку в аргументах команды. [Инструкция для агента](https://findahead.ru/ru/docs/agent.md).
 
 Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
 
