@@ -1,10 +1,14 @@
 // Node.js 22+. This example targets FindAhead's stateless Streamable HTTP endpoint.
 import { randomUUID } from 'node:crypto';
+import { json } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 
 const { values } = parseArgs({
   options: {
     allowance: { type: 'boolean' },
+    'prepare-monitor': { type: 'boolean' },
+    'interval-minutes': { type: 'string' },
+    'target-max-price': { type: 'string' },
     result: { type: 'string' },
     search: { type: 'string' },
     view: { type: 'string' },
@@ -46,7 +50,7 @@ async function send(message) {
     const reply = JSON.parse(data);
     if (reply.id === message.id) {
       if (reply.error) {
-        throw new Error(reply.error.message);
+        throw new Error('MCP error ' + reply.error.code);
       }
       return reply.result;
     }
@@ -54,9 +58,40 @@ async function send(message) {
   throw new Error('Missing MCP reply.');
 }
 
+const uuid4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+async function readPreviews() {
+  if (process.stdin.isTTY) {
+    throw new Error('Pipe a JSON array of selected continueUrls on stdin. Keep these links private.');
+  }
+  try {
+    const links = await json(process.stdin);
+    const ids = links.map(link => {
+      const url = new URL(link);
+      const prefix = '#search?';
+      const previews = new URLSearchParams(url.hash.slice(prefix.length)).getAll('preview');
+      if (url.origin !== 'https://findahead.ru' || url.username || url.password ||
+          !url.hash.startsWith(prefix) || previews.length !== 1 || !uuid4.test(previews[0])) {
+        throw new Error();
+      }
+      return previews[0].toLowerCase();
+    });
+    if (ids.length > 0 && ids.length === new Set(ids).size) {
+      return ids;
+    }
+  } catch {
+    // JSON and URL parser errors can contain private links.
+  }
+  throw new Error('Expected distinct FindAhead first-page links with previews on stdin.');
+}
+
 async function main() {
-  if ([values.allowance, values.result, values.search].filter(value => value !== undefined).length > 1) {
-    throw new Error('Choose one of --allowance, --result or --search.');
+  const prepare = values['prepare-monitor'];
+  if ([values.allowance, values.result, values.search, prepare].filter(value => value !== undefined).length > 1) {
+    throw new Error('Choose one of --allowance, --result, --search or --prepare-monitor.');
+  }
+  if (!prepare && (values['interval-minutes'] !== undefined || values['target-max-price'] !== undefined)) {
+    throw new Error('--interval-minutes and --target-max-price require --prepare-monitor.');
   }
   if (values.search === undefined && (values.view !== undefined || values['max-price'] !== undefined || values['request-id'] !== undefined)) {
     throw new Error('--view, --max-price and --request-id require --search.');
@@ -66,8 +101,22 @@ async function main() {
   }
 
   const id = values.result ?? values['request-id'];
-  if (id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+  if (id !== undefined && !uuid4.test(id)) {
     throw new Error('Use the private UUIDv4 from the original guest search.');
+  }
+
+  const args = {};
+  if (prepare) {
+    args.previewIds = await readPreviews();
+    for (const [option, field] of [['interval-minutes', 'intervalMinutes'], ['target-max-price', 'targetMaxPrice']]) {
+      const value = values[option];
+      if (value !== undefined) {
+        if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value))) {
+          throw new Error('Use a non-negative integer for --' + option + '.');
+        }
+        args[field] = Number(value);
+      }
+    }
   }
 
   const hello = await send({
@@ -82,8 +131,13 @@ async function main() {
   const { tools } = await send({ id: 2, method: 'tools/list', params: {} });
   const names = tools.map(tool => tool.name);
   let name;
-  const args = {};
-  if (values.allowance) {
+  if (prepare) {
+    name = 'prepare_monitor';
+    const tool = tools.find(item => item.name === name);
+    if (!tool?.inputSchema?.properties?.previewIds) {
+      throw new Error('This server does not support guest groups.');
+    }
+  } else if (values.allowance) {
     name = 'get_guest_allowance';
   } else if (values.result !== undefined) {
     name = 'get_guest_result';
@@ -127,7 +181,7 @@ async function main() {
   }
 }
 
-main().catch(error => {
+await main().catch(error => {
   console.error(error.message);
   process.exitCode = 1;
 });

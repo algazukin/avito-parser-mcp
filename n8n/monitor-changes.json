@@ -1,0 +1,106 @@
+{
+  "name": "FindAhead · Changes in one monitor check",
+  "active": false,
+  "nodes": [
+    {
+      "id": "4791e993-f352-4119-a381-8019af6b13b1",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0a965311-3b0f-4bff-b0ea-e95c6ce17f8e",
+      "name": "Get monitor changes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "url": "https://findahead.ru/api/monitors/events",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "monitorId",
+              "value": "REPLACE_WITH_MONITOR_UUID"
+            },
+            {
+              "name": "monitorRunId",
+              "value": "REPLACE_WITH_RUN_UUID"
+            },
+            {
+              "name": "changesOnly",
+              "value": "true"
+            },
+            {
+              "name": "page",
+              "value": "1"
+            },
+            {
+              "name": "pageSize",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "567152b7-b983-4979-af25-88840671da5d",
+      "name": "Show changes and matched searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const page = $input.first().json;\nif (!page.sources || page.items.some(row => !row.monitorRunId || !row.reasons?.length)) {\n  throw new Error('Check support for changes by monitor run.');\n}\n\nconst changes = page.items.map(row => ({\n  eventId: row.id, monitorId: row.monitorId, monitorRunId: row.monitorRunId,\n  marketId: row.marketId, externalId: row.externalId, title: row.title, url: row.url,\n  reasons: row.reasons, price: row.price, previousPrice: row.previousPrice,\n  priceDelta: row.priceDelta, currency: row.currency, target: row.target,\n  observedAt: row.observedAt, previousObservedAt: row.previousObservedAt,\n  listedAt: row.listedAt, isPartial: row.isPartial,\n  searches: row.matchedCollectionIds.map(id => {\n    const source = page.sources.find(item => item.id === id);\n    return { collectionId: id, query: source?.query, filters: source?.filters };\n  })\n}));\n\nreturn [{ json: {\n  changes, totalCount: page.totalCount, snapshot: page.snapshot,\n  nextPage: page.hasMore ? page.page + 1 : null\n} }];"
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Get monitor changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get monitor changes": {
+      "main": [
+        [
+          {
+            "node": "Show changes and matched searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  }
+}
