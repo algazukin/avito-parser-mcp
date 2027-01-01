@@ -129,3 +129,110 @@ class ClientTests(unittest.TestCase):
         ], [request["params"] for request in requests if request["method"] == "tools/call"])
         for call in http.request.call_args_list:
             self.assertNotIn("Authorization", call.args[3])
+
+    @patch("findahead.HTTPSConnection")
+    def test_guest_draft_sends_only_selected_previews_without_a_key(self, connection):
+        # // Arrange
+        ids = [uuid4() for _ in range(3)]
+        links = [f"https://findahead.ru/ru/?utm_source=chat#search?q=ssd&guest={uuid4()}&preview={i}" for i in ids]
+        draft = {"monitorUrl": "https://findahead.ru/ru/dashboard#monitors/new?guest=1&previews=example",
+                 "requestsPerRun": 1, "searches": [{"search": {"query": "ssd"}}, {"search": None}]}
+        http = connection.return_value
+        http.getresponse.side_effect = [
+            Response({"id": 1, "result": {"protocolVersion": "2025-06-18"}}),
+            Response(None, 202),
+            Response({"id": 2, "result": {"tools": [{"name": "prepare_monitor"}]}}),
+            Response({"id": 3, "result": {"structuredContent": draft}}),
+        ]
+
+        # // Act
+        result = FindAhead("unused").prepare_monitor([links[0], links[2]], interval_minutes=1440, target_max_price=0)
+
+        # // Assert
+        self.assertEqual(draft, result)
+        self.assertEqual({"name": "prepare_monitor", "arguments": {
+            "previewIds": [str(ids[0]), str(ids[2])], "intervalMinutes": 1440, "targetMaxPrice": 0,
+        }}, json.loads(http.request.call_args.args[2])["params"])
+        self.assertEqual(4, http.request.call_count)
+        for call in http.request.call_args_list:
+            self.assertNotIn("Authorization", call.args[3])
+
+    @patch("findahead.HTTPSConnection")
+    def test_draft_rejects_missing_ambiguous_and_foreign_links(self, connection):
+        # // Arrange
+        link = f"https://findahead.ru/en/#search?preview={uuid4()}"
+        client = FindAhead()
+
+        # // Act
+        for selection in ([], [link, link], [link.replace("preview", "guest")], [link.replace("#", "?")],
+                          [link.replace(".ru/", ".ru.example/")], [link + "&preview=" + str(uuid4())]):
+            with self.subTest(selection=selection), self.assertRaises(ValueError):
+                client.prepare_monitor(selection)
+
+        # // Assert
+        connection.assert_not_called()
+
+    @patch("findahead.HTTPSConnection")
+    def test_monitor_estimate_changes_and_all_are_separate_from_activation(self, connection):
+        # // Arrange
+        client = FindAhead("test")
+        monitor, run = uuid4(), uuid4()
+        settings = {"query": "HDD 12TB", "maxItems": 50, "intervalMinutes": 1440, "timeZone": "Europe/Moscow",
+                    "additionalSearches": [{"query": "Exos 12TB", "maxItems": 100, "filters": {"maxPrice": 15000}}]}
+        body = {"marketId": "avito-ru", "settings": settings}
+        change = {"reasons": ["PriceDecreased", "TargetReached"], "priceDelta": -1600}
+        http = connection.return_value
+        http.getresponse.side_effect = [
+            Response({"searches": [{"units": 1}, {"units": 2}], "unitsPerRun": 3}),
+            Response({"items": [{"id": str(run), "processing": False}]}),
+            Response({"items": [change], "sources": [], "snapshot": 42, "hasMore": True}),
+            Response({"items": [], "sources": [], "snapshot": 42, "hasMore": False}),
+            Response({"items": [{"matchedCollectionIds": [str(uuid4())]}]}),
+        ]
+
+        # // Act
+        forecast = client.monitor_forecast(body)
+        latest = client.monitor_runs(monitor, page_size=1)["items"][0]
+        changes = client.monitor_changes(monitor, monitor_run_id=latest["id"])
+        client.monitor_changes(monitor, monitor_run_id=run, page=2, snapshot=changes["snapshot"])
+        client.offers(monitor_id=monitor)
+
+        # // Assert
+        self.assertEqual(3, forecast["unitsPerRun"])
+        self.assertEqual([change], changes["items"])
+        estimate, history, first, second, offers = http.request.call_args_list
+        self.assertEqual(("POST", "/api/monitors/forecast"), estimate.args[:2])
+        self.assertEqual(body, json.loads(estimate.args[2]))
+        self.assertEqual(f"/api/monitors/{monitor}/runs?page=1&pageSize=1", history.args[1])
+        self.assertIn(f"monitorId={monitor}&changesOnly=true", first.args[1])
+        self.assertIn(f"page=2&pageSize=25&monitorRunId={run}&snapshot=42", second.args[1])
+        self.assertIn(f"monitorId={monitor}", offers.args[1])
+        self.assertNotIn("latestOnly", offers.args[1])
+        for call in [history, first, second, offers]:
+            self.assertEqual("GET", call.args[0])
+            self.assertEqual("Bearer test", call.args[3]["Authorization"])
+
+    @patch("findahead.HTTPSConnection")
+    def test_legacy_replies_cannot_undercount_or_expand_the_monitor_scope(self, connection):
+        # // Arrange
+        client = FindAhead("test")
+        http = connection.return_value
+        http.getresponse.side_effect = [
+            Response({"unitsPerRun": 1}),
+            Response({"items": [{"type": "NewOffer"}], "sources": []}),
+            Response({"items": [{"externalId": "123"}]}),
+        ]
+
+        # // Act
+        with self.assertRaises(FindAheadError) as forecast:
+            client.monitor_forecast({"settings": {"query": "HDD", "additionalSearches": [{"query": "Exos"}]}})
+        with self.assertRaises(FindAheadError) as events:
+            client.monitor_changes(uuid4())
+        with self.assertRaises(FindAheadError) as offers:
+            client.offers(monitorId=uuid4())
+
+        # // Assert
+        self.assertEqual("IncompleteMonitorForecast", forecast.exception.code)
+        self.assertEqual("MonitorChangesUnavailable", events.exception.code)
+        self.assertEqual("MonitorScopeUnavailable", offers.exception.code)
+        self.assertEqual(3, http.request.call_count)

@@ -1,6 +1,6 @@
 # FindAhead for Python
 
-Search Avito listings over guest MCP and read saved offers, price history and price drops through the FindAhead REST API. Python 3.10+ with no runtime dependencies. FindAhead is an independent hosted service.
+Search Avito over guest MCP, forecast a group of searches and read saved offers, price history and monitor changes through the FindAhead REST API. Python 3.10+ with no runtime dependencies. FindAhead is an independent hosted service.
 
 [Руководство на русском](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md) | [API guide](https://findahead.ru/en/avito-api/)
 
@@ -44,6 +44,22 @@ Choose `table`, `compare`, `prices`, `monitor` or `python` for `view`. This chan
 
 Allow up to five minutes. On a lost response, call `client.guest_result(request_id)` on the same network to read the saved page without another search. If the code is `GuestSearchPending`, wait before checking again. Stop on quota errors, `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`. A failed search does not establish that there were no matches.
 
+### Prepare a monitor from selected pages
+
+Keep the original `continueUrl` of each first page in memory. For example, if the user picks the first and third of three previous results, use just those links. No further search is needed.
+
+```python
+links = [results[i]["continueUrl"] for i in (0, 2)]
+draft = client.prepare_monitor(links, interval_minutes=1440, target_max_price=11000)
+for index, part in enumerate(draft["searches"], 1):
+    if not part.get("search"):
+        print("Unavailable selection", index)
+print(draft["requestsPerRun"], draft["estimatedRequestsFor30Days"])
+private_url = draft["monitorUrl"]
+```
+
+Show the owner one private link using the full `private_url`. Keep the fragment intact. Only the selected preview IDs go to guest MCP. A recovered page may lack its original preview. Explain any missing selection and let the owner review the remaining pages, sign in and confirm the schedule and budget. The draft itself is free.
+
 ## Check a temporary AI link
 
 In [AI access → Temporary link](https://findahead.ru/en/dashboard/#agents), choose **Create link → Copy link only**. From the repository root, run `python examples/agent.py` in a private terminal and paste the link at the hidden prompt. The [example](https://github.com/algazukin/avito-parser-mcp/blob/main/examples/agent.py) uses only the standard library. It checks the budget and reports actual permissions and remaining limits. Add `--quote` to also estimate an ESP32 search when permitted. Neither mode starts a search.
@@ -65,6 +81,48 @@ if saved["items"]:
     print(api.price_history(listing["externalId"])["items"])
 print(api.price_drops(page_size=5)["items"])
 ```
+
+### Forecast a group and read a check
+
+Use the repository version of the client and a server with group monitoring. Each search can have different filters and depth. Get the supported intervals from `GET /api/monitors`.
+
+```python
+monitor = {
+    "marketId": "avito-ru",
+    "settings": {
+        "query": "HDD 12TB", "maxItems": 50,
+        "additionalSearches": [
+            {"query": "Exos 12TB", "maxItems": 100, "filters": {"maxPrice": 15000}}
+        ],
+        "intervalMinutes": 1440, "timeZone": "Europe/Moscow", "localTime": "09:00"
+    }
+}
+forecast = api.monitor_forecast(monitor)
+print([part["units"] for part in forecast["searches"]], forecast["unitsPerRun"])
+print(forecast["firstRunAt"], forecast["currentMonth"]["requiredUnits"], forecast["nextMonth"]["requiredUnits"])
+print(forecast.get("remainingRequests"), forecast.get("checksOnBalance"))
+```
+
+This only estimates usage. Confirm recurring spending in the dashboard. For an existing monitor, pick a finished check from `api.monitor_runs(monitor_id)["items"]`. Review `processing`, `parts` and `unconfirmedRequests` before interpreting a quiet check.
+
+```python
+monitor_id = input("Monitor UUID: ")
+run_id = input("Finished check UUID: ")
+page = api.monitor_changes(monitor_id, monitor_run_id=run_id)
+while True:
+    for event in page["items"]:
+        print(event["title"], event["reasons"], event.get("priceDelta"), event["isPartial"])
+        print(event["matchedCollectionIds"])  # Look up the searches in page["sources"].
+    if not page["hasMore"]:
+        break
+    page = api.monitor_changes(monitor_id, monitor_run_id=run_id,
+                               page=page["page"] + 1, snapshot=page["snapshot"])
+
+all_offers = api.offers(monitor_id=monitor_id)
+print(all_offers["totalCount"])
+```
+
+`offers(monitor_id=...)` returns one page of all distinct listings seen by the monitor, including unchanged offers. Pass `page=2` and so on while `hasMore` is true. Use `collection_id` for one search in one check. The client stops on an incomplete group forecast or a legacy response missing monitor-specific fields. Do not retry by dropping filters.
 
 ## Check prices and available requests
 
@@ -124,6 +182,8 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 ## Кратко по-русски
 
 Для актуальных примеров установите клиент из корня репозитория командой `python -m pip install ./python`. `guest_allowance()` покажет остаток гостевых поисков. После обрыва связи вызовите `guest_result(request_id)` из той же сети. В ответе поиска покажите одну ссылку с подписью `continueLabel` и полным адресом `continueUrl`. Срок действия каждого [нового пакета](https://findahead.ru/ru/pricing/) — 90 дней с подтверждения оплаты.
+
+Передайте в `prepare_monitor` исходные `continueUrl` только выбранных первых страниц. Покажите владельцу расход и приватную ссылку `monitorUrl` целиком. Подтверждение расписания остаётся в кабинете. Для рабочего пространства `monitor_forecast` оценивает всю группу, `monitor_runs` показывает проверки, `monitor_changes` возвращает сводку с причинами, а `offers(monitor_id=...)` — все замеченные объявления по страницам.
 
 Для проверки [временного доступа](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#временный-доступ-для-ии) нажмите **Создать ссылку → Скопировать только ссылку**. Запустите `python examples/agent.py` из корня репозитория и вставьте ссылку в скрытое поле. Скрипт покажет бюджет, доступные действия и остатки. Команда `python examples/agent.py --quote` дополнительно оценит поиск ESP32 без его запуска. Сохраните префикс `fa_agent_` и не передавайте ссылку в аргументах команды. [Инструкция для агента](https://findahead.ru/ru/docs/agent.md).
 

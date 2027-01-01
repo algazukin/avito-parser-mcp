@@ -2,7 +2,7 @@
 
 import json
 from http.client import HTTPSConnection
-from urllib.parse import urlencode, quote
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from uuid import UUID
 
 
@@ -120,20 +120,48 @@ class FindAhead:
             args["maxPrice"] = max_price
         return self._guest_call("guest_search", args)
 
+    def prepare_monitor(self, continue_urls, *, interval_minutes=None, target_max_price=None):
+        """Prepare a private draft from selected first pages. Never start a schedule."""
+        previews = []
+        for url in continue_urls:
+            link = urlsplit(url)
+            route, _, query = link.fragment.partition("?")
+            ids = parse_qs(query, keep_blank_values=True).get("preview", [])
+            if link.scheme != "https" or link.netloc != "findahead.ru" or route != "search" or len(ids) != 1:
+                raise ValueError("Use the original FindAhead guest links with a preview")
+            preview = UUID(ids[0])
+            if preview.version != 4:
+                raise ValueError("Expected a UUIDv4 preview")
+            previews.append(str(preview))
+        if not previews or len(set(previews)) != len(previews):
+            raise ValueError("Select distinct first pages")
+        args = {"previewIds": previews}
+        if interval_minutes is not None:
+            args["intervalMinutes"] = interval_minutes
+        if target_max_price is not None:
+            args["targetMaxPrice"] = target_max_price
+        return self._guest_call("prepare_monitor", args)
+
     def markets(self):
         return self._send("/api/markets")
 
-    def offers(self, *, search=None, collection_id=None, page=1, page_size=10, **filters):
+    def offers(self, *, search=None, collection_id=None, monitor_id=None, page=1, page_size=10, **filters):
         """Use camelCase filter names from the API, such as excludeTitle or maxPrice."""
         params = {"page": page, "pageSize": page_size, "marketId": "avito-ru", **filters}
         if search:
             params["search"] = search
-        if collection_id is None:
-            params.setdefault("latestOnly", True)
-            path = "/api/offers"
-        else:
+        if monitor_id is not None:
+            params["monitorId"] = str(UUID(str(monitor_id)))
+        path = "/api/offers"
+        if collection_id is not None:
             path = f"/api/collections/{UUID(str(collection_id))}/offers"
-        return self._send(path + "?" + urlencode(params))
+        elif "monitorId" not in params:
+            params.setdefault("latestOnly", True)
+        result = self._send(path + "?" + urlencode(params))
+        # Older servers can ignore monitorId and return unrelated workspace data.
+        if "monitorId" in params and any(not row.get("matchedCollectionIds") for row in result["items"]):
+            raise FindAheadError(200, {"code": "MonitorScopeUnavailable"})
+        return result
 
     def price_history(self, external_id):
         """Read an Avito listing's saved price observations, oldest first."""
@@ -156,6 +184,31 @@ class FindAhead:
 
     def collection(self, collection_id):
         return self._send(f"/api/collections/{UUID(str(collection_id))}")
+
+    def monitor_forecast(self, monitor):
+        """Estimate all searches in the supplied REST body. This never activates a monitor."""
+        result = self._send("/api/monitors/forecast", monitor)
+        extra = monitor["settings"].get("additionalSearches")
+        if extra and len(result.get("searches", [])) != 1 + len(extra):
+            raise FindAheadError(200, {"code": "IncompleteMonitorForecast"})
+        return result
+
+    def monitor_runs(self, monitor_id, *, page=1, page_size=10):
+        params = {"page": page, "pageSize": page_size}
+        return self._send(f"/api/monitors/{UUID(str(monitor_id))}/runs?" + urlencode(params))
+
+    def monitor_changes(self, monitor_id, *, monitor_run_id=None, page=1, page_size=25, snapshot=None):
+        """Read one page of changes. Keep the first snapshot and filters for later pages."""
+        params = {"monitorId": str(UUID(str(monitor_id))), "changesOnly": "true",
+                  "page": page, "pageSize": page_size}
+        if monitor_run_id is not None:
+            params["monitorRunId"] = str(UUID(str(monitor_run_id)))
+        if snapshot is not None:
+            params["snapshot"] = snapshot
+        result = self._send("/api/monitors/events?" + urlencode(params))
+        if "sources" not in result or any(not row.get("reasons") for row in result["items"]):
+            raise FindAheadError(200, {"code": "MonitorChangesUnavailable"})
+        return result
 
     def price_drops(self, *, monitor_id=None, page_size=10):
         params = {"type": "PriceDecreased", "pageSize": page_size}
