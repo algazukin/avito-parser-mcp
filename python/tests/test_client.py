@@ -135,13 +135,14 @@ class ClientTests(unittest.TestCase):
         # // Arrange
         ids = [uuid4() for _ in range(3)]
         links = [f"https://findahead.ru/ru/?utm_source=chat#search?q=ssd&guest={uuid4()}&preview={i}" for i in ids]
+        tool = {"name": "prepare_monitor", "inputSchema": {"properties": {"previewIds": {"type": "array"}}}}
         draft = {"monitorUrl": "https://findahead.ru/ru/dashboard#monitors/new?guest=1&previews=example",
                  "requestsPerRun": 1, "searches": [{"search": {"query": "ssd"}}, {"search": None}]}
         http = connection.return_value
         http.getresponse.side_effect = [
             Response({"id": 1, "result": {"protocolVersion": "2025-06-18"}}),
             Response(None, 202),
-            Response({"id": 2, "result": {"tools": [{"name": "prepare_monitor"}]}}),
+            Response({"id": 2, "result": {"tools": [tool]}}),
             Response({"id": 3, "result": {"structuredContent": draft}}),
         ]
 
@@ -180,7 +181,7 @@ class ClientTests(unittest.TestCase):
         settings = {"query": "HDD 12TB", "maxItems": 50, "intervalMinutes": 1440, "timeZone": "Europe/Moscow",
                     "additionalSearches": [{"query": "Exos 12TB", "maxItems": 100, "filters": {"maxPrice": 15000}}]}
         body = {"marketId": "avito-ru", "settings": settings}
-        change = {"reasons": ["PriceDecreased", "TargetReached"], "priceDelta": -1600}
+        change = {"monitorRunId": str(run), "reasons": ["PriceDecreased", "TargetReached"], "priceDelta": -1600}
         http = connection.return_value
         http.getresponse.side_effect = [
             Response({"searches": [{"units": 1}, {"units": 2}], "unitsPerRun": 3}),
@@ -236,3 +237,38 @@ class ClientTests(unittest.TestCase):
         self.assertEqual("MonitorChangesUnavailable", events.exception.code)
         self.assertEqual("MonitorScopeUnavailable", offers.exception.code)
         self.assertEqual(3, http.request.call_count)
+
+    @patch("findahead.HTTPSConnection")
+    def test_guest_previews_stay_private_on_a_server_without_group_support(self, connection):
+        # // Arrange
+        preview = str(uuid4())
+        legacy = {"name": "prepare_monitor", "inputSchema": {"properties": {"requestId": {"type": "string"}}}}
+        http = connection.return_value
+        http.getresponse.side_effect = [
+            Response({"id": 1, "result": {"protocolVersion": "2025-06-18"}}),
+            Response(None, 202),
+            Response({"id": 2, "result": {"tools": [legacy]}}),
+        ]
+
+        # // Act
+        with self.assertRaises(FindAheadError) as error:
+            FindAhead().prepare_monitor(["https://findahead.ru/en/#search?preview=" + preview])
+
+        # // Assert
+        self.assertEqual("GuestGroupsUnavailable", error.exception.code)
+        self.assertEqual(3, http.request.call_count)
+        for call in http.request.call_args_list:
+            self.assertNotIn(preview, call.args[2].decode())
+
+    @patch("findahead.HTTPSConnection")
+    def test_changes_for_a_different_check_are_rejected(self, connection):
+        # // Arrange
+        event = {"monitorRunId": str(uuid4()), "reasons": ["NewOffer"]}
+        connection.return_value.getresponse.return_value = Response({"sources": [], "items": [event]})
+
+        # // Act
+        with self.assertRaises(FindAheadError) as error:
+            FindAhead("test").monitor_changes(uuid4(), monitor_run_id=uuid4())
+
+        # // Assert
+        self.assertEqual("MonitorScopeUnavailable", error.exception.code)

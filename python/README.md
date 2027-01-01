@@ -58,7 +58,7 @@ print(draft["requestsPerRun"], draft["estimatedRequestsFor30Days"])
 private_url = draft["monitorUrl"]
 ```
 
-Show the owner one private link using the full `private_url`. Keep the fragment intact. Only the selected preview IDs go to guest MCP. A recovered page may lack its original preview. Explain any missing selection and let the owner review the remaining pages, sign in and confirm the schedule and budget. The draft itself is free.
+Show the owner one private link using the full `private_url`. Keep the fragment intact. The client checks that guest MCP accepts `previewIds` before sending the selected IDs. On `GuestGroupsUnavailable` it stops without sharing them. A recovered page may lack its original preview. Explain any missing selection and let the owner review the remaining pages, sign in and confirm the schedule and budget. The draft itself is free.
 
 ## Check a temporary AI link
 

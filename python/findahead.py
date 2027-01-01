@@ -91,8 +91,11 @@ class FindAhead:
 
     def _guest_call(self, name, args):
         protocol, tools = self._connect_guest()
-        if not any(tool["name"] == name for tool in tools):
+        tool = next((item for item in tools if item["name"] == name), None)
+        if tool is None:
             raise FindAheadError(200, {"code": "GuestUnavailable"})
+        if "previewIds" in args and "previewIds" not in tool.get("inputSchema", {}).get("properties", {}):
+            raise FindAheadError(200, {"code": "GuestGroupsUnavailable"})
         result = self._rpc("tools/call", {"name": name, "arguments": args}, 3, protocol)
         payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
         if result.get("isError"):
@@ -129,7 +132,11 @@ class FindAhead:
             ids = parse_qs(query, keep_blank_values=True).get("preview", [])
             if link.scheme != "https" or link.netloc != "findahead.ru" or route != "search" or len(ids) != 1:
                 raise ValueError("Use the original FindAhead guest links with a preview")
-            preview = UUID(ids[0])
+            try:
+                preview = UUID(ids[0])
+            except ValueError:
+                # The parser may include the private input in its error message.
+                raise ValueError("Invalid FindAhead preview") from None
             if preview.version != 4:
                 raise ValueError("Expected a UUIDv4 preview")
             previews.append(str(preview))
@@ -189,7 +196,7 @@ class FindAhead:
         """Estimate all searches in the supplied REST body. This never activates a monitor."""
         result = self._send("/api/monitors/forecast", monitor)
         extra = monitor["settings"].get("additionalSearches")
-        if extra and len(result.get("searches", [])) != 1 + len(extra):
+        if extra and len(result.get("searches") or []) != 1 + len(extra):
             raise FindAheadError(200, {"code": "IncompleteMonitorForecast"})
         return result
 
@@ -208,6 +215,9 @@ class FindAhead:
         result = self._send("/api/monitors/events?" + urlencode(params))
         if "sources" not in result or any(not row.get("reasons") for row in result["items"]):
             raise FindAheadError(200, {"code": "MonitorChangesUnavailable"})
+        if monitor_run_id is not None and any(
+                row.get("monitorRunId") != params["monitorRunId"] for row in result["items"]):
+            raise FindAheadError(200, {"code": "MonitorScopeUnavailable"})
         return result
 
     def price_drops(self, *, monitor_id=None, page_size=10):
