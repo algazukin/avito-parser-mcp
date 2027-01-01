@@ -337,6 +337,14 @@ node examples/guest.mjs --result "<id>"
 
 Агент проверяет `get_markets` и получает оценку через `get_search_quote`. После согласования он передаёт те же условия, новый `requestId` и `limit` из оценки в `search_listings`. Статус проверяет через `get_collection`, результаты читает через `get_offers`. Если вы меняете условия, нужна новая оценка.
 
+### Несколько поисков за один запуск
+
+При общих условиях оставьте `filters.additionalQueries`. Для разных условий проверьте `additionalSearches` в `get_markets` → `searchRules` → `optional`. Передайте в `get_search_quote` [пример группы](examples/search.json) или выполните `node examples/workspace.mjs quote-group`. Команда только оценивает расход. Каждая дополнительная строка содержит свои полные фильтры и `maxItems`.
+
+Сверьте `requestsPerSearch` со всеми строками. Если разбивки нет, остановитесь. После согласования общей суммы вызовите `search_listings` один раз. Сбор идёт по очереди, общая выдача не содержит повторов. Для повтора после сбоя сохраните исходный `requestId` и все условия.
+
+Для расписания возьмите `get_collection.searches` в том же порядке. В первой строке и в каждой части `settings.additionalSearches` укажите один и тот же ID исследования в `baselineRunId`. Проверьте `baselineMatches` и `firstRunAt` в `get_monitor_forecast`. Не запускайте новый поиск для переноса.
+
 ## История цен и мониторинг
 
 [Создайте рабочее пространство](https://findahead.ru/ru/dashboard/#signup). В разделе [Доступ для ИИ → Подключение MCP](https://findahead.ru/ru/dashboard/#keys) создайте ключ. Для просмотра сохранённых объявлений достаточно права чтения. Для новых поисков и мониторингов нужны соответствующие разрешения.

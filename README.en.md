@@ -337,6 +337,14 @@ For a single task, use [temporary access](#temporary-ai-access). If your workspa
 
 The assistant checks `get_markets` and requests a quote via `get_search_quote`. After approval it sends the same inputs, a fresh `requestId` and the quoted `limit` to `search_listings`. It checks status with `get_collection` and reads the results using `get_offers`. A change to the inputs requires a new quote.
 
+### Run several searches together
+
+Keep `filters.additionalQueries` for shared filters. For independent filters, check `get_markets` → `searchRules` → `optional` for `additionalSearches`. Send the [group example](examples/search.json) to `get_search_quote` or run `node examples/workspace.mjs quote-group` for a free estimate. Each additional row supplies its own full filters and `maxItems`.
+
+Verify that `requestsPerSearch` covers every row. Stop if the breakdown is missing. Once the user approves the total, call `search_listings` once. Searches run in order and each listing appears once. Retry with the original `requestId` and identical inputs.
+
+To schedule checks, copy `get_collection.searches` in order. Set `baselineRunId` to the same collection ID on the first search and each entry in `settings.additionalSearches`. Check `baselineMatches` and `firstRunAt` in `get_monitor_forecast`. The saved group supplies the initial results.
+
 ## Price history and scheduled monitoring
 
 [Create a workspace](https://findahead.ru/en/dashboard/#signup). Create a key under [AI access → MCP integration](https://findahead.ru/en/dashboard/#keys). Read permission is enough for saved listings. Fresh searches and monitoring require the corresponding permissions.

@@ -1,0 +1,11 @@
+{
+  "marketId": "avito-ru",
+  "query": "HDD 12TB",
+  "maxItems": 50,
+  "filters": {
+    "maxPrice": 12000,
+    "additionalSearches": [
+      { "query": "Exos 12TB", "maxItems": 100, "filters": { "maxPrice": 15000 } }
+    ]
+  }
+}

@@ -46,6 +46,14 @@ async function main() {
     case 'drops': {
       return request('monitors/events?type=PriceDecreased&pageSize=5');
     }
+    case 'quote-group': {
+      const search = JSON.parse(await readFile(new URL('./search.json', import.meta.url), 'utf8'));
+      const result = await request('collections/quote', search);
+      if (result.requestsPerSearch?.length !== 1 + search.filters.additionalSearches.length) {
+        throw new Error('The server did not quote every search. Check support for filters.additionalSearches.');
+      }
+      return result;
+    }
     case 'forecast': {
       const monitor = JSON.parse(await readFile(new URL('./monitor.json', import.meta.url), 'utf8'));
       const result = await request('monitors/forecast', monitor);
@@ -107,7 +115,7 @@ async function main() {
       });
     }
     default: {
-      throw new Error('Use saved [phrase], history <externalId>, drops, quote <phrase>, forecast, runs <monitorId>, changes <monitorId> <runId> or all <monitorId>.');
+      throw new Error('Use saved [phrase], history <externalId>, drops, quote <phrase>, quote-group, forecast, runs <monitorId>, changes <monitorId> <runId> or all <monitorId>.');
     }
   }
 }

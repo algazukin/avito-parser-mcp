@@ -178,10 +178,20 @@ class FindAhead:
 
     def quote(self, search):
         """Estimate usage for the supplied REST request body without starting a job."""
-        return self._send("/api/collections/quote", search)
+        result = self._send("/api/collections/quote", search)
+        self._check_search_quote(search, result)
+        return result
+
+    @staticmethod
+    def _check_search_quote(search, result):
+        # Older servers may ignore unknown filters and quote just the first search.
+        extra = (search.get("filters") or {}).get("additionalSearches")
+        if extra and len(result.get("requestsPerSearch") or []) != 1 + len(extra):
+            raise FindAheadError(200, {"code": "IncompleteSearchQuote"})
 
     def start_search(self, search, *, request_id, limit):
         """May spend requests. Pass the approved quote and the same search body."""
+        self._check_search_quote(search, limit)
         caps = {key: limit[key] for key in ("maxRequests", "maxCredits", "usesRequestBalance")}
         if limit.get("maxUsd") is not None:
             caps["maxUsd"] = limit["maxUsd"]

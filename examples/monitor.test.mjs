@@ -80,6 +80,23 @@ test('bad links stop before MCP without printing the input', async t => {
   assert.ok(!result.errors.join('').includes(privateLink));
 });
 
+test('quote-group only estimates and refuses a response from a server without group support', async t => {
+  // Arrange
+  const group = JSON.parse(await readFile(new URL('./search.json', import.meta.url), 'utf8'));
+  const quote = { maxRequests: 3, requestsPerSearch: [1, 2] };
+
+  // Act
+  const old = await runExample(t, 'workspace.mjs', ['quote-group'], [{ maxRequests: 1 }]);
+  const result = await runExample(t, 'workspace.mjs', ['quote-group'], [quote]);
+
+  // Assert
+  assert.match(old.errors[0], /quote every search/);
+  assert.equal(result.calls.length, 1);
+  assert.equal(result.calls[0].url.pathname, '/api/collections/quote');
+  assert.deepEqual(JSON.parse(result.calls[0].body), group);
+  assert.deepEqual(JSON.parse(result.output[0]), quote);
+});
+
 test('forecast sends the example unchanged and refuses an estimate for just the first search', async t => {
   // Arrange
   const supplied = JSON.parse(await readFile(new URL('./monitor.json', import.meta.url), 'utf8'));

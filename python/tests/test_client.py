@@ -87,6 +87,34 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(dict(**search, requestId=str(key), limit=caps), json.loads(start.args[2]))
 
     @patch("findahead.HTTPSConnection")
+    def test_group_requires_a_quote_for_every_search_and_preserves_legacy_phrases(self, connection):
+        # // Arrange
+        api = FindAhead("test")
+        http = connection.return_value
+        old = {"maxRequests": 2, "maxCredits": 0, "usesRequestBalance": True}
+        full = dict(old, maxRequests=3, requestsPerSearch=[1, 2])
+        http.getresponse.side_effect = [Response(old), Response(old), Response(full), Response({"id": "run"})]
+        shared = {"query": "HDD", "filters": {"additionalQueries": ["Exos"]}}
+        group = {"query": "HDD", "filters": {"additionalSearches": [{"query": "Exos", "maxItems": 100}]}}
+        key = uuid4()
+
+        # // Act
+        legacy = api.quote(shared)
+        with self.assertRaises(FindAheadError) as error:
+            api.quote(group)
+        with self.assertRaises(FindAheadError):
+            api.start_search(group, request_id=key, limit=old)
+        result = api.start_search(group, request_id=key, limit=api.quote(group))
+
+        # // Assert
+        self.assertEqual(old, legacy)
+        self.assertEqual("IncompleteSearchQuote", error.exception.code)
+        self.assertEqual({"id": "run"}, result)
+        self.assertEqual(4, http.request.call_count)
+        self.assertEqual(dict(**group, requestId=str(key), limit=dict(old, maxRequests=3)),
+                         json.loads(http.request.call_args.args[2]))
+
+    @patch("findahead.HTTPSConnection")
     def test_invalid_view_stops_before_search(self, connection):
         # // Arrange
         client = FindAhead()
