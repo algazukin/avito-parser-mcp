@@ -179,3 +179,21 @@ test('n8n reads a single check and keeps combined reasons, both searches and pag
   assert.equal(empty.changes.length, 0);
   assert.equal(empty.nextPage, null);
 });
+
+for (const name of ['README.md', 'README.en.md']) {
+  test(name + ' matches the runnable forecast and keeps guest IDs separate', async () => {
+    // Arrange
+    const doc = await readFile(new URL('../' + name, import.meta.url), 'utf8');
+    const sample = JSON.parse(await readFile(new URL('./monitor.json', import.meta.url), 'utf8'));
+
+    // Act
+    const examples = [...doc.matchAll(/\x60{3}json\r?\n([\s\S]*?)\x60{3}/g)].map(match => JSON.parse(match[1]));
+    const forecast = examples.find(body => body.settings?.additionalSearches);
+    const draft = examples.find(body => body.previewIds);
+
+    // Assert
+    assert.deepEqual(forecast, sample);
+    assert.deepEqual(draft, { previewIds: ['<preview-1>', '<preview-3>'], intervalMinutes: 1440, targetMaxPrice: 11000 });
+    assert.ok(doc.includes('get_agent_budget.executed') && doc.includes('ValidationFailed'));
+  });
+}
