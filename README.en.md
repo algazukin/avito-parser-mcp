@@ -339,6 +339,8 @@ The assistant checks `get_markets` and requests a quote via `get_search_quote`. 
 
 ### Run several searches together
 
+In the dashboard, choose **Add search** or paste one query per line. **From history** adds a query with its saved filters. To replace them, choose **Customize** on that row and then **Use shared filters**. If every row is a search URL, the filters come from those URLs.
+
 Keep `filters.additionalQueries` for shared filters. For independent filters, check `get_markets` → `searchRules` → `optional` for `additionalSearches`. Send the [group example](examples/search.json) to `get_search_quote` or run `node examples/workspace.mjs quote-group` for a free estimate. Each additional row supplies its own full filters and `maxItems`.
 
 Verify that `requestsPerSearch` covers every row. Stop if the breakdown is missing. Once the user approves the total, call `search_listings` once. Searches run in order and each listing appears once. Retry with the original `requestId` and identical inputs.
@@ -431,7 +433,9 @@ Checks run on the server even when the chat is closed. The first run establishes
 
 > Check the first page for HDD 12TB and the first two pages for Exos 12TB up to 15,000 RUB. Give me one summary daily at 09:00 Moscow time. Before starting, show existing offers, estimated usage and how many checks my balance covers.
 
-In the dashboard, add a search, copy its settings or select a result from history. In MCP, check `get_markets` and `list_monitors` for supported filters, intervals and `maxSearchesPerMonitor`. Use `settings.additionalSearches` for independent filters and depth. The `filters.additionalQueries` field is for a one-time search with shared filters.
+In the dashboard, choose **Duplicate search** to copy a query and all its filters. For example, keep the same model and change the city in the copy. To compare with saved listings, choose a search **From history**.
+
+In MCP, check `get_markets` and `list_monitors` for supported filters, intervals and `maxSearchesPerMonitor`. Use `settings.additionalSearches` for independent filters and depth. The `filters.additionalQueries` field is for a one-time search with shared filters.
 
 **Free forecast.** Use `get_monitor_forecast` or `POST /api/monitors/forecast` with [this request body](examples/monitor.json).
 
@@ -454,6 +458,7 @@ In the dashboard, add a search, copy its settings or select a result from histor
 - Check that `searches` includes both parts. An older server may quote only the first. Stop if the breakdown is missing. At 50 listings and one request per page, the maximum is **1 + 2 = 3 requests per check**, up to 90 for 30 checks. Overlapping listings do not reduce usage.
 - Show `searches[].units`, `unitsPerRun`, `unitsPerDay`, `firstRunAt`, `remainingRequests` and `checksOnBalance`. Use `currentMonth.requiredUnits` and `nextMonth.requiredUnits` for calendar months.
 - A forecast does not collect listings. To compare against saved results, supply a `baselineRunId` alongside `query` for each matching search. Check `baselineMatches`, `baselineObservations` and `baselineUniqueOffers`. Without a baseline, the first nonempty result establishes one.
+- If a change gives you `baselineMatches: false`, remove `baselineRunId` from every row using that ID. Keep the other matching IDs. Run `get_monitor_forecast` again and show the updated first check time and cost before asking for approval.
 
 **Manage the group.** After explicit approval of recurring spend, call `create_monitor` or `POST /api/monitors` with unchanged settings and a fresh top-level `requestId`. If `useRequestBalance=true`, set `settings.approvedRequestsPerRun` to the approved `unitsPerRun`. Use `settings.maxUnitsPerMonth` for a monthly cap. After a lost response, retry with the same UUID and identical inputs.
 
