@@ -1,6 +1,6 @@
 # FindAhead — Avito MCP server and AI search
 
-[Русский](README.md) | [Connect FindAhead](https://findahead.ru/en/mcp/) | [REST API](https://findahead.ru/en/avito-api/) | [Agent guide](https://findahead.ru/en/docs/index.md)
+[Русский](README.md) | [Connect FindAhead](https://findahead.ru/en/mcp/) | [REST API](https://findahead.ru/en/avito-api/) | [Agent guide](https://findahead.ru/en/docs/index.md) | [Pricing in USD](#request-packs-in-usd)
 
 FindAhead searches Avito and helps you compare asking prices with links to the original listings. Choose **Share results with AI** for listings you already have. Open **AI access** to let an assistant run searches using your balance.
 
@@ -295,9 +295,19 @@ On `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`, report 
 
 For a draft, pipe a JSON array of selected first-page `continueUrl` strings to `node examples/guest.mjs --prepare-monitor --interval-minutes 1440 --target-max-price 11000` on stdin. Keep links out of command arguments. The output contains a private `monitorUrl`. This command never searches or starts a schedule.
 
+## Request packs in USD
+
+| Pack | Requests | One-time price |
+| --- | ---: | ---: |
+| Mini | 100 | $5 |
+| Starter | 300 | $7 |
+| Pro | 1,000 | $11 |
+
+Each pack lasts 90 days from payment confirmation. The organization owner can buy a pack in **Packs and balance**. Check [current USD prices](https://findahead.ru/en/pricing/) before buying. Avito listing prices stay in rubles.
+
 ## Check the request balance
 
-Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Packs stack. Each new purchase lasts 90 days from payment confirmation. Requests with the earliest expiry are used first. Free requests never expire and are used last. See `usage.packs` in `get_subscription` for balances and expiry dates. There is no automatic renewal.
+Guest searches have a separate quota. The first organization gets 5 trial requests once. The dashboard, MCP, REST API and scheduled monitors share the organization's balance. Packs stack and keep their original expiry dates. Requests with the earliest expiry are used first. Free requests never expire and are used last. See `usage.packs` in `get_subscription` for balances and expiry dates. There is no automatic renewal.
 
 Fetching one page of fresh results typically uses one request. Fetching a full listing can use another request. Reading saved data and estimating usage are free.
 
@@ -305,9 +315,11 @@ Fetching one page of fresh results typically uses one request. Fetching a full l
 | --- | --- |
 | Available balance after reservations | Read `usage.remainingUnits` from `get_subscription({})`. This already includes purchased requests |
 | Whether 10 more requests are covered | Call `get_subscription({"additionalRequests":10})`. Read the shortfall in `forecast.uncoveredRequests` |
-| Current prices and purchase availability | Call `get_plans({})`. Only suggest a pack when both `canSelect` and `checkoutEnabled` are true |
+| USD prices and purchase availability | Call `get_plans({"locale":"en"})` or `GET /api/plans?locale=en`. Only suggest a pack when both `canSelect` and `checkoutEnabled` are true |
 
-[Pricing](https://findahead.ru/en/pricing/) | [Live JSON catalog without a key](https://findahead.ru/api/public/plans) | [Usage guide](https://findahead.ru/en/docs/usage.md)
+[Public USD catalog (JSON)](https://findahead.ru/api/public/plans?locale=en) | [Usage guide](https://findahead.ru/en/docs/usage.md)
+
+Omit `locale` or use `ru` for [prices in rubles](https://findahead.ru/ru/pricing/).
 
 ## Give an AI assistant an entire saved search
 
