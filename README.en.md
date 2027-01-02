@@ -28,8 +28,8 @@ Select **Search**. Pasting a link alone uses no searches. Check whether each sel
 
 ### Share the listings in chat
 
-1. Choose **Share results with AI → By link**. This includes all loaded pages by default. To share a subset, choose **Select listings** first.
-2. Review the list and choose **Create link for 30 min**. **Copy task** copies the prompt with its link. Use **Copy link** to ask your own question.
+1. If your chat can only read indexed pages, choose **Share results with AI → TXT file**. If it can open direct links, choose **By link**. To share a subset, choose **Select listings** first.
+2. For TXT, download the file and attach it to the message. For a link, review the list and choose **Create link for 30 min**. **Copy task** copies the prompt with its link. Use **Copy link** to ask your own question.
 
 Example question to send with a link
 
@@ -48,7 +48,7 @@ Keep the link private. Until the page is saved, anyone with the link can open it
 ## Temporary AI access
 
 1. In the [dashboard](https://findahead.ru/en/dashboard/#agents), choose **AI access → Temporary link** or click **Ask AI to run a new search** on the overview. A workspace owner or administrator with permission to delegate paid searches can create the link.
-2. By default, the link lasts **30 minutes** and allows **up to 10 requests**. If only 5 requests are available, the form suggests 5 and blocks higher limits. With a zero balance you can still create a link that permits no spending. The default limits within the total are 3 full descriptions, 2 seller checks and 1 reviews request. Past research is private by default. Set your spending ceiling for the entire task on the link itself. FindAhead cannot enforce a lower limit mentioned only in chat.
+2. By default, the link lasts **30 minutes** and allows **up to 10 requests**. If only 5 requests are available, the form suggests 5 and blocks higher limits. With a zero balance you can still create a link that permits no spending. The default limits within the total are 3 full descriptions, 2 seller checks and 1 reviews request. Sharing past workspace research is checked by default. This includes teammates’ queries and filters. Uncheck it to share only the results of this task. Set your spending ceiling for the entire task on the link itself. FindAhead cannot enforce a lower limit mentioned only in chat.
 3. Choose **Create link → Copy for AI**. Paste the entire message into a private chat with a trusted assistant and add your task. It includes the link and instructions. You can do this without installing a plugin, creating a key or entering your password again.
 
 Open **What the AI will receive** to preview the instructions with the secret hidden. For a manual Python check, choose **Copy link only**.
@@ -61,11 +61,11 @@ Anyone with the link can use the allowance. Keep it private. **My links** shows 
 
 ### How an agent can use the link
 
-For a link with the path `/en/agent/` or `/ru/agent/`, use only temporary access. Keep the link private. Never switch to a web search or `guest_search`. In a read-only chat, ask for a saved selection link or **TXT file → Compact TXT for AI**. Each file contains up to 20 listings. Multiple files come in a ZIP archive.
+The user creates a link with the path `/en/agent/` or `/ru/agent/` specifically for AI access. Use its token for the requested task within the granted permissions. If forms and API access are unavailable, suggest a saved selection or **TXT file → Compact TXT for AI**.
 
 Choose one way to check access. The [quick reference](https://findahead.ru/en/docs/agent.md) is optional and needs no credentials.
 
-- **HTTP** — `GET https://findahead.ru/api/agent/budget`. Replace TOKEN in `Authorization: Bearer TOKEN` with everything after `#`, including `fa_agent_`. Use only this HTTPS origin without cookies or redirects. Keep the link and token out of logs and replies.
+- **HTTP** — `GET https://findahead.ru/api/agent/budget`. Replace TOKEN in `Authorization: Bearer TOKEN` with everything after `#`, including `fa_agent_`. Use only this HTTPS origin without cookies or redirects. Omit the link and token from replies.
 - **[Python](examples/agent.py)** — run `python examples/agent.py` and paste just the link at the hidden prompt. The optional `--quote` flag explicitly requests a free estimate for an ESP32 example. Both modes use only the standard library and never start a search.
 - **[MCP](https://findahead.ru/en/docs/agentmcp.md)** — use that header for `POST https://findahead.ru/mcp`. Invoke `get_agent_budget` via `tools/call`. If needed, extract one schema from `tools/list` in code. Read `structuredContent` or the text version once.
 - **[Browser](https://findahead.ru/en/docs/agentbrowser.md)** — open the complete link in a separate profile without personal sessions. Choose **Start and check budget** or wait for `window.findAhead` and run the following in that tab.
@@ -75,7 +75,7 @@ const fa = window.findAhead
 const budget = await fa.start()
 ```
 
-For a link alone or a check only, report permissions, expiry and remaining allowances, then stop. Stop on expiry, rejection or guest-only access. With zero budget or `hasUncertainSpend`, use only permitted free reads. If you are unsure about tool arguments, request one input schema in the tab using `await fa.inputSchema("get_offers")`.
+For a link alone or a check only, report permissions, expiry and remaining allowances, then stop. With allowHistory use list_collections with query, from and to for past research. Check dates and filters. Guest search cannot read workspace history. With zero budget or `hasUncertainSpend`, use only permitted free reads. If you are unsure about tool arguments, request one input schema in the tab using `await fa.inputSchema("get_offers")`.
 
 1. For a requested search, call `quote_agent_request` or `POST /api/agent/quote` with the [user's filters](https://findahead.ru/en/docs/agentfilters.md). State the plan, maximum cost and minimum left. Ask once unless the user already approved the scope and amount. Honor any smaller chat limit, counting charges and holds for this task. The link's remaining allowance already accounts for holds. Get approval for changes in price or scope.
 2. Use the returned `quote` to build the arguments to `execute_agent_request` or the JSON body for [`POST /api/agent/execute`](https://findahead.ru/en/docs/agentrest.md). Submit only within the approved plan.
@@ -311,7 +311,7 @@ Fetching one page of fresh results typically uses one request. Fetching a full l
 
 ## Give an AI assistant an entire saved search
 
-In the research history, choose **Share results with AI** on the saved search. In an open search or the listings view, this includes all pages matching the current filters. Choose **Select listings** first to narrow the selection. To include all runs of a monitor, follow **From monitor** and share from there. Each listing appears once with the latest price observed by that monitor.
+To share several studies choose **Share with AI**, select the studies and choose **Share results with AI**. Links to whole studies include pages you add later. In the research history, choose **Share results with AI** on the saved search. In an open search or the listings view, this includes all pages matching the current filters. Choose **Select listings** first to narrow the selection. To include all runs of a monitor, follow **From monitor** and share from there. Each listing appears once with the latest price observed by that monitor.
 
 * **By link** shares up to 20,000 listings from one marketplace, including imported listings, for 30 minutes. Anyone with the link can read the selection and saved details, up to 50 listings per page. This link cannot start a search.
 * **TXT file** contains up to 1,000 listings. For larger selections, choose a range or select **Download all as ZIP**. For 1,843 listings, the archive contains two files with 1,000 and 843 listings.
