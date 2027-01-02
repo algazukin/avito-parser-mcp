@@ -128,7 +128,7 @@ print(all_offers["totalCount"])
 
 Guest searches are separate from the organization balance shared by MCP, REST, the dashboard and scheduled monitors. The first organization gets 5 trial requests once. Paid packs stack and each new pack lasts 90 days from payment confirmation. The earliest expiry is used first, followed by free requests with no expiry.
 
-Use `locale=en` for [USD prices](https://findahead.ru/en/pricing/). Without it, the public catalog returns prices in rubles. This example needs no key and converts cents to dollars. A pack can appear in the catalog while checkout is disabled.
+Use `locale=en` for the [English storefront](https://findahead.ru/en/pricing/). Both storefronts charge in rubles. This example needs no key and converts kopecks to rubles. A pack can appear in the catalog while checkout is disabled.
 
 ```python
 import json

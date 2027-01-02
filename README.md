@@ -307,9 +307,9 @@ node examples/guest.mjs --result "<id>"
 | --- | --- |
 | Доступный остаток после резервов | Прочитайте `usage.remainingUnits` в `get_subscription({})`. Купленные запросы уже учтены |
 | Хватит ли ещё на 10 запросов | Вызовите `get_subscription({"additionalRequests":10})`. В `forecast.uncoveredRequests` указано, сколько не хватает |
-| Цена и возможность покупки | `get_plans({})` возвращает цены в рублях, `get_plans({"locale":"en"})` — в долларах. Предлагайте пакет только при `canSelect=true` и `checkoutEnabled=true` |
+| Цена и возможность покупки | `get_plans({})` возвращает русскую витрину, `get_plans({"locale":"en"})` — английскую. Цены в рублях. Предлагайте пакет только при `canSelect=true` и `checkoutEnabled=true` |
 
-[Цены в рублях](https://findahead.ru/ru/pricing/) | [Цены в долларах](README.en.md#request-packs-in-usd) | [Публичный каталог в JSON](https://findahead.ru/api/public/plans) | [Как проверить расход](https://findahead.ru/ru/docs/usage.md)
+[Цены в рублях](https://findahead.ru/ru/pricing/) | [Цены на английском](README.en.md#request-packs-in-rub) | [Публичный каталог в JSON](https://findahead.ru/api/public/plans) | [Как проверить расход](https://findahead.ru/ru/docs/usage.md)
 
 ## Как передать ИИ всё исследование
 

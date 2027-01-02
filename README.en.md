@@ -1,6 +1,6 @@
 # FindAhead — Avito MCP server and AI search
 
-[Русский](README.md) | [Connect FindAhead](https://findahead.ru/en/mcp/) | [REST API](https://findahead.ru/en/avito-api/) | [Agent guide](https://findahead.ru/en/docs/index.md) | [Pricing in USD](#request-packs-in-usd)
+[Русский](README.md) | [Connect FindAhead](https://findahead.ru/en/mcp/) | [REST API](https://findahead.ru/en/avito-api/) | [Agent guide](https://findahead.ru/en/docs/index.md) | [Pricing in RUB](#request-packs-in-rub)
 
 FindAhead searches Avito and helps you compare asking prices with links to the original listings. Choose **Share results with AI** for listings you already have. Open **AI access** to let an assistant run searches using your balance.
 
@@ -297,15 +297,15 @@ On `ProviderTimeout`, `ProviderUnavailable` or `GuestResultUnavailable`, report 
 
 For a draft, pipe a JSON array of selected first-page `continueUrl` strings to `node examples/guest.mjs --prepare-monitor --interval-minutes 1440 --target-max-price 11000` on stdin. Keep links out of command arguments. The output contains a private `monitorUrl`. This command never searches or starts a schedule.
 
-## Request packs in USD
+## Request packs in RUB
 
 | Pack | Requests | One-time price |
 | --- | ---: | ---: |
-| Mini | 100 | $5 |
-| Starter | 300 | $7 |
-| Pro | 1,000 | $11 |
+| Mini | 100 | 99 RUB |
+| Starter | 300 | 249 RUB |
+| Pro | 1,000 | 699 RUB |
 
-Each pack lasts 90 days from payment confirmation. The organization owner can buy a pack in **Packs and balance**. Check [current USD prices](https://findahead.ru/en/pricing/) before buying. Avito listing prices stay in rubles.
+Each pack lasts 90 days from payment confirmation. The organization owner can buy a pack in **Packs and balance**. Both storefronts charge in rubles. Check [current prices](https://findahead.ru/en/pricing/) before buying.
 
 ## Check the request balance
 
@@ -317,9 +317,9 @@ Fetching one page of fresh results typically uses one request. Fetching a full l
 | --- | --- |
 | Available balance after reservations | Read `usage.remainingUnits` from `get_subscription({})`. This already includes purchased requests |
 | Whether 10 more requests are covered | Call `get_subscription({"additionalRequests":10})`. Read the shortfall in `forecast.uncoveredRequests` |
-| USD prices and purchase availability | Call `get_plans({"locale":"en"})` or `GET /api/plans?locale=en`. Only suggest a pack when both `canSelect` and `checkoutEnabled` are true |
+| Pack prices and purchase availability | Call `get_plans({"locale":"en"})` or `GET /api/plans?locale=en`. Only suggest a pack when both `canSelect` and `checkoutEnabled` are true |
 
-[Public USD catalog (JSON)](https://findahead.ru/api/public/plans?locale=en) | [Usage guide](https://findahead.ru/en/docs/usage.md)
+[English catalog (JSON)](https://findahead.ru/api/public/plans?locale=en) | [Usage guide](https://findahead.ru/en/docs/usage.md)
 
 Omit `locale` or use `ru` for [prices in rubles](https://findahead.ru/ru/pricing/).
 
