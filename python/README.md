@@ -150,13 +150,13 @@ With a workspace key, `GET /api/subscription?additionalRequests=10` returns the 
 
 Select Avito by `marketId` and omit `provider`. FindAhead selects the connection. Keep the same search parameters for the quote and the approved run.
 
-A quote requires search permission and does not start a search. Check the `Search` rule in `api.markets()` for supported filters before using the example below. `deliveryOnly` requires Avito Delivery, `titleOnly` matches the query in titles, and `radius` extends the search by 1–500 km around the specified location. For saved listings, use `api.offers(isDeliveryAvailable=True)`.
+A quote requires search permission and does not start a search. Check the `Search` rule in `api.markets()` for supported filters before using the example below. `deliveryOnly` requires Avito Delivery, `titleOnly` matches the query in titles, and `radius` extends the search by 1–150 km around the specified location. Set `localOnly=True` to stay within the area or `False` to see local listings first. Omit it to keep the original search settings. For saved listings, use `api.offers(isDeliveryAvailable=True)`.
 
 ```python
 market = next(m for m in api.markets()["markets"] if m["marketId"] == "avito-ru")
 search = dict(marketId=market["marketId"],
               query="SSD NVMe 4 ТБ", maxItems=50,
-              filters={"location": "Санкт-Петербург", "radius": 25,
+              filters={"location": "Санкт-Петербург", "radius": 25, "localOnly": True,
                        "deliveryOnly": True, "titleOnly": True,
                        "maxPrice": 20000, "sort": "price_asc"})
 estimate = api.quote(search)
@@ -189,6 +189,6 @@ After a lost response, reuse the saved UUID and the exact search and limit. If y
 
 Для чтения сохранённых данных передайте в `FindAhead` ключ рабочего пространства из переменной окружения. `quote` только оценивает расход. `start_search` запускает поиск с согласованным лимитом. [Подробная инструкция](https://findahead.ru/ru/docs/search.md).
 
-В `quote` и `start_search` указывайте `deliveryOnly` (Авито Доставка), `titleOnly` (только заголовки) и `radius` (1–500 км вокруг места из `location`) в словаре `filters`. Сначала проверьте доступность полей в `api.markets()`. Для гостевого поиска с этими фильтрами используйте [MCP напрямую](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#как-передать-фильтры-в-mcp).
+В `quote` и `start_search` указывайте `deliveryOnly` (Авито Доставка), `titleOnly` (только заголовки) и `radius` (1–150 км вокруг места из `location`) в словаре `filters`. С `localOnly=True` в выдачу попадут только объявления в выбранной зоне, с `False` они будут первыми. Чтобы сохранить исходные условия, опустите параметр. Сначала проверьте доступность полей в `api.markets()`. Для гостевого поиска с этими фильтрами используйте [MCP напрямую](https://github.com/algazukin/avito-parser-mcp/blob/main/README.md#как-передать-фильтры-в-mcp).
 
 Если MCP недоступен, настройте фильтры на Авито. Вставьте публичную ссылку на результаты поиска или категорию в [гостевой поиск FindAhead](https://findahead.ru/ru/#search) и нажмите **Найти**.

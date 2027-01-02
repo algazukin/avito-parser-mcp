@@ -160,7 +160,8 @@ Check that `tools/list` includes `guest_search`. For the piano tutor example, us
 | --- | --- |
 | `query` | Search terms. Pass the city separately. Omit for a category-only search or a URL. |
 | `location` | Russian city or region name, Avito URL slug or string ID. For Saint Petersburg use `Санкт-Петербург`, `sankt-peterburg` or `"653240"`. Omit for online lessons available anywhere. |
-| `radius` | An integer from 1 to 500 km. Extends the search around the place specified in `location` or the Avito URL. |
+| `radius` | An integer from 1 to 150 km. Extends the search around the place specified in `location` or the Avito URL. |
+| `localOnly` | With a city or region, use `true` for listings in the selected area only, including the radius. Use `false` for local listings first. Omit it to keep the original search or URL settings. |
 | `deliveryOnly` | Set to `true` to keep only listings with confirmed Avito Delivery. |
 | `titleOnly` | Set to `true` to search titles only. Provide search terms in `query` or the URL. |
 | `category` | Avito category slug such as `avtomobili` or a string ID. Omit if unsure. |
@@ -182,6 +183,7 @@ For the SSD example, pass all arguments at the top level of `guest_search`. Repl
   "query": "SSD NVMe",
   "location": "Санкт-Петербург",
   "radius": 25,
+  "localOnly": true,
   "deliveryOnly": true,
   "titleOnly": true,
   "maxPrice": 20000,
@@ -379,6 +381,7 @@ For a workspace search, check `get_markets` → `searchRules` → `optional` for
   "filters": {
     "location": "Санкт-Петербург",
     "radius": 25,
+    "localOnly": true,
     "deliveryOnly": true,
     "titleOnly": true,
     "maxPrice": 20000,
@@ -426,6 +429,7 @@ Call `get_monitor_forecast` for a free estimate. Put the search conditions in `s
     "filters": {
       "location": "Москва",
       "radius": 50,
+      "localOnly": true,
       "titleOnly": true,
       "maxPrice": 45000
     },

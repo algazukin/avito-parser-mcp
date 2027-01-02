@@ -160,7 +160,8 @@ claude mcp add --transport http findahead https://findahead.ru/mcp
 | --- | --- |
 | `query` | Что ищете. Укажите город отдельно. Для поиска по одной категории или ссылке фразу можно опустить. |
 | `location` | Название города или региона, код из адреса Авито или ID строкой. Для Петербурга подойдут `Санкт-Петербург`, `sankt-peterburg` и `"653240"`. Для занятий онлайн без привязки к городу опустите фильтр. |
-| `radius` | Целое число от 1 до 500 км. Расширяет поиск вокруг места из `location` или ссылки Авито. |
+| `radius` | Целое число от 1 до 150 км. Расширяет поиск вокруг места из `location` или ссылки Авито. |
+| `localOnly` | С городом или регионом укажите `true`, чтобы искать только в выбранной зоне с учётом радиуса. С `false` местные объявления будут первыми. Чтобы сохранить условия ссылки или обычный порядок выдачи, опустите параметр. |
 | `deliveryOnly` | `true` оставляет только объявления с подтверждённой Авито Доставкой. |
 | `titleOnly` | `true` ограничивает поиск заголовками. Нужна фраза в `query` или в ссылке. |
 | `category` | Код из адреса категории, например `avtomobili`, или ID строкой. Если категория неизвестна, пропустите её. |
@@ -182,6 +183,7 @@ claude mcp add --transport http findahead https://findahead.ru/mcp
   "query": "SSD NVMe",
   "location": "Санкт-Петербург",
   "radius": 25,
+  "localOnly": true,
   "deliveryOnly": true,
   "titleOnly": true,
   "maxPrice": 20000,
@@ -367,6 +369,7 @@ node examples/guest.mjs --result "<id>"
   "filters": {
     "location": "Санкт-Петербург",
     "radius": 25,
+    "localOnly": true,
     "deliveryOnly": true,
     "titleOnly": true,
     "maxPrice": 20000,
@@ -414,6 +417,7 @@ node examples/guest.mjs --result "<id>"
     "filters": {
       "location": "Москва",
       "radius": 50,
+      "localOnly": true,
       "titleOnly": true,
       "maxPrice": 45000
     },
